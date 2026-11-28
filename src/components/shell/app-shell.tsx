@@ -21,7 +21,7 @@ export function navItems(actor: Actor): NavItem[] {
   const meals = canManageMealPages(actor) ? [{ href: "/meals", label: "Mitzvah Meals" }] : [];
   const volunteers = canPostVolunteerTasks(actor) ? [{ href: "/volunteers", label: "Volunteers" }] : [];
   const mi = canManageMiSheberach(actor) ? [{ href: "/mi-sheberach", label: "Mi Sheberach" }] : [];
-  const reports = canSeeReports(actor) ? [{ href: "/reports", label: "Numbers" }] : [];
+  const reports = canSeeReports(actor) ? [{ href: "/reports", label: "Reporting (legacy)" }] : [];
   const roster = [...(canManageRoster(actor) ? [{ href: "/volunteers/roster", label: "Roster" }] : []), ...(canSeeVisitingList(actor) ? [{ href: "/volunteers/visiting", label: "Visiting list" }] : [])];
   // A Mitzvah Corps lead works from Volunteers: their home, Mitzvah Meals, the roster, and Report a need.
   if (actor.role === "lead") return [...volunteers, ...meals, ...roster, { href: "/report", label: "Report a need" }, ...reports, settings, ...admin];
@@ -29,15 +29,15 @@ export function navItems(actor: Actor): NavItem[] {
   // Secondary destinations sit under "More" so the list stays short on a phone.
   const more = [...meals, ...volunteers, ...roster, ...mi, ...reports].map((i) => ({ ...i, more: true }));
   return [
-    { href: "/", label: "Today" },
+    { href: "/", label: "Dashboard" },
     ...(canSeeLifecycle(actor)
       ? [
           { href: "/inbox", label: "Inbox", badge: (<Suspense fallback={null}><InboxCount actor={actor} /></Suspense>) },
-          { href: "/upcoming", label: "Upcoming" },
-          { href: "/find", label: "Find a person" },
+          { href: "/upcoming", label: "Upcoming (legacy)", more: true },
+          { href: "/find", label: "People (legacy)" },
         ]
       : []),
-    { href: "/care", label: "Care list" },
+    { href: "/care", label: "Care records (legacy)" },
     ...(canSeeTeamView(actor) ? [{ href: "/team", label: "Team" }] : []),
     ...more,
     ...(isClergyLevel(actor) ? [] : [{ href: "/report", label: "Report a need" }]),
@@ -71,7 +71,7 @@ export function AppShell({ actor, title, facing, wide = false, children }: { act
   ) : (
     <SignOutButton className={signOutClass} />
   );
-  const bottom = search ? { href: "/find", label: "Find a person" } : isCareTeam(actor) ? { href: "/care", label: "Your care list" } : { href: "/report", label: "Report a need" };
+  const bottom = search ? { href: "/find", label: "People (legacy)" } : isCareTeam(actor) ? { href: "/care", label: "Your care records" } : { href: "/report", label: "Report a need" };
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
       <SideNav items={items} who={who}>
