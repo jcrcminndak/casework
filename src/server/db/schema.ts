@@ -2,7 +2,7 @@
 // household Account Id (or an outside_people row) with the name cached; nothing here is written back to
 // Salesforce. Who may see what is decided in src/server/access/policy.ts.
 import { sql } from "drizzle-orm";
-import { boolean, check, date, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, date, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 export const userRole = pgEnum("user_role", ["owner", "clergy", "caregiver", "staff", "lead", "senior_staff"]);
 export const careCategory = pgEnum("care_category", ["illness", "bereavement", "birth", "other", "ongoing", "caregiver", "life_change", "mental_health", "simcha"]);
@@ -1216,3 +1216,47 @@ export const emailLog = pgTable(
   },
   (t) => [uniqueIndex("email_log_kind_ref_to_key").on(t.kind, t.ref, t.toHash), index("email_log_created_idx").on(t.createdAt)],
 );
+
+// JCRC casework foundation. Separate from legacy pastoral records.
+export const jcrcCaseStatus = pgEnum('jcrc_case_status', ['new', 'active', 'closed']);
+export const jcrcCases = pgTable('jcrc_cases', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  title: text('title').notNull(), description: text('description'),
+  category: text('category'), priority: text('priority'), location: text('location'),
+  source: text('source'), incidentDate: date('incident_date'), reportDate: date('report_date'),
+  status: jcrcCaseStatus('status').notNull().default('new'),
+  leadUserId: uuid('lead_user_id').references(() => users.id),
+  createdBy: uuid('created_by').notNull().references(() => users.id),
+  resolution: text('resolution'), closedAt: timestamp('closed_at', {withTimezone:true}),
+  createdAt: createdAt(), updatedAt: updatedAt(),
+}, t => [check('jcrc_case_assignment', sql`(${t.status} = 'new' AND ${t.leadUserId} IS NULL) OR (${t.status} = 'active' AND ${t.leadUserId} IS NOT NULL) OR ${t.status} = 'closed'`), check('jcrc_case_closed', sql`(${t.status} = 'closed') = (${t.closedAt} IS NOT NULL)`), index('jcrc_case_status_idx').on(t.status), index('jcrc_case_lead_idx').on(t.leadUserId)]);
+export const jcrcIndividuals = pgTable('jcrc_individuals', {
+  id: uuid('id').primaryKey().defaultRandom(), name: text('name').notNull(), email: text('email'), phone: text('phone'), position: text('position'), salesforceId: text('salesforce_id').unique(), createdAt: createdAt(), updatedAt: updatedAt(),
+});
+export const jcrcInstitutions = pgTable('jcrc_institutions', {
+  id: uuid('id').primaryKey().defaultRandom(), name: text('name').notNull(), type: text('type'), location: text('location'), parentId: uuid('parent_id'), salesforceId: text('salesforce_id').unique(), createdAt: createdAt(), updatedAt: updatedAt(),
+}, t => [foreignKey({columns:[t.parentId],foreignColumns:[t.id]}), check('jcrc_institution_not_self', sql`${t.parentId} <> ${t.id}`)]);
+export const jcrcAffiliations = pgTable('jcrc_affiliations', {
+  individualId: uuid('individual_id').notNull().references(() => jcrcIndividuals.id), institutionId: uuid('institution_id').notNull().references(() => jcrcInstitutions.id), role: text('role'),
+}, t => [primaryKey({columns:[t.individualId,t.institutionId]})]);
+export const jcrcCaseIndividuals = pgTable('jcrc_case_individuals', {
+  caseId: uuid('case_id').notNull().references(() => jcrcCases.id), individualId: uuid('individual_id').notNull().references(() => jcrcIndividuals.id), role: text('role').notNull().default('associated'),
+}, t => [primaryKey({columns:[t.caseId,t.individualId,t.role]}), index('jcrc_case_individual_idx').on(t.individualId)]);
+export const jcrcCaseInstitutions = pgTable('jcrc_case_institutions', {
+  caseId: uuid('case_id').notNull().references(() => jcrcCases.id), institutionId: uuid('institution_id').notNull().references(() => jcrcInstitutions.id),
+}, t => [primaryKey({columns:[t.caseId,t.institutionId]}), index('jcrc_case_institution_idx').on(t.institutionId)]);
+export const jcrcCollaborators = pgTable('jcrc_collaborators', {
+  caseId: uuid('case_id').notNull().references(() => jcrcCases.id), userId: uuid('user_id').notNull().references(() => users.id),
+}, t => [primaryKey({columns:[t.caseId,t.userId]})]);
+export const jcrcActivities = pgTable('jcrc_activities', {
+  id: uuid('id').primaryKey().defaultRandom(), authorId: uuid('author_id').notNull().references(() => users.id), kind: text('kind').notNull(), body: text('body').notNull(), occurredAt: timestamp('occurred_at',{withTimezone:true}).notNull().defaultNow(), createdAt: createdAt(), updatedAt: updatedAt(),
+});
+export const jcrcActivityCases = pgTable('jcrc_activity_cases', {
+  activityId: uuid('activity_id').notNull().references(() => jcrcActivities.id), caseId: uuid('case_id').notNull().references(() => jcrcCases.id),
+}, t => [primaryKey({columns:[t.activityId,t.caseId]}), index('jcrc_activity_case_idx').on(t.caseId)]);
+export const jcrcActivityIndividuals = pgTable('jcrc_activity_individuals', {
+  activityId: uuid('activity_id').notNull().references(() => jcrcActivities.id), individualId: uuid('individual_id').notNull().references(() => jcrcIndividuals.id),
+}, t => [primaryKey({columns:[t.activityId,t.individualId]}), index('jcrc_activity_individual_idx').on(t.individualId)]);
+export const jcrcActivityInstitutions = pgTable('jcrc_activity_institutions', {
+  activityId: uuid('activity_id').notNull().references(() => jcrcActivities.id), institutionId: uuid('institution_id').notNull().references(() => jcrcInstitutions.id),
+}, t => [primaryKey({columns:[t.activityId,t.institutionId]}), index('jcrc_activity_institution_idx').on(t.institutionId)]);
