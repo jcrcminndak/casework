@@ -155,6 +155,13 @@
       "when": 1795657944779,
       "tag": "0021_roster_import",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1795907428077,
+      "tag": "0022_jcrc_foundation",
+      "breakpoints": true
     }
   ]
 }
