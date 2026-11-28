@@ -1,120 +1,429 @@
-# CRC Care — product spec (v1)
+# JCRC Casework — Product Specification (v1)
 
-<!-- impeccable:product-schema 1 -->
+## Purpose
+
+A web-based incident response and case management application for the Jewish Community Relations Council of Minnesota and the Dakotas (JCRC).
+
+The application supports JCRC's work with individuals and institutions impacted by antisemitism, helping staff coordinate responses, maintain relationships, track follow-through, and encourage meaningful institutional change.
+
+The goal is not simply to document incidents, but to support effective interventions and address underlying problems.
 
 ## Platform
 
-web
+- Web application accessible on desktop and mobile devices.
+- Desktop-first for case management, documentation, and reporting.
+- Mobile-friendly for quick intake, lookups, and follow-ups.
+- Microsoft 365 authentication.
+- Access limited to authorized users.
+- Central Time.
+- Primary service area: Minnesota, North Dakota, and South Dakota.
 
-A phone-first pastoral care app for the clergy of Central Reform Congregation (CRC), with a Claude connector. It replaces products like iRMS and the unused care pages of the MavenAI website. Decisions below were made by Daniel on 2026-11-23.
+## Who It Is For
 
-## Who it is for
-- Launch: Daniel only.
-- Next: the other CRC clergy.
-- Later: Mitzvah Corps, the lay-led group whose members care for each other. Lay caregivers see far less than clergy. Roles exist in the data model from day one so this is a setting, not a rebuild.
+Initially, the JCRC Education Team, with the ability to expand access to other JCRC staff over time.
 
-Roles: `owner`, `clergy`, `caregiver`. Access is by email allowlist. Google sign-in, basic profile only.
+The application should support collaborative casework rather than siloed individual records.
 
-## Operating Context
-Confirmed by Daniel on 2026-11-23.
-- A morning pass on the phone: see today’s dates, send texts, mark them done.
-- Lookups on the move during the day, often one-handed and interrupted.
-- Longer note-writing at a laptop. The desktop layout matters, not only the phone.
+### Staff Access
 
-## Accessibility & Inclusion
-Confirmed by Daniel on 2026-11-23.
-- WCAG AA contrast, full keyboard use and screen-reader support.
-- Layouts must hold up when the device text size is turned up: Mitzvah Corps volunteers may be older.
+- Education Team members have shared access to cases, contacts, institutions, and case notes.
+- Each assigned case has one designated lead.
+- Multiple staff members can participate in a case.
+- Staff can follow cases, individuals, and institutions without being directly assigned to them.
+- Administrators manage user access and application settings.
+- Pastoral-style restrictions on individual case records are not part of the initial model.
 
-## The two jobs it must do well
-1. **Lifecycle dates.** Today and this week: yahrzeits, shloshim, birthdays and anniversaries, so Daniel can text people on the day. Each row has the person, the occasion, and a button that opens the phone's Messages app with the number and a draft filled in (an `sms:` link; the app never sends anything itself). After texting, one tap marks it done for this year.
-2. **Care list and follow-ups.** Who needs attention now (illness, bereavement, new baby, other), who on the team has them, and what is due. A follow-up has a due date and an owner; overdue ones surface at the top of Today.
+## Core Functionality
 
-Also in v1: a contact log (call, visit, text, other, with a short note) on each person, and a person page showing household, phone numbers, upcoming dates and history.
+### 1. Dashboard
 
-## Data
-- **Salesforce is read-only.** People, households and dates come from Salesforce through a small client in this repo. Nothing is ever written to Salesforce. Reference for the queries and field names: `../MavenAI/src/lib/mcp/maven-lifecycle-types.ts` (a sibling checkout, where present), `maven-lifecycle-fields.ts`, `maven-lifecycle-bereaved.ts`, `maven-lifecycle-observers.ts`, `src/lib/hebcal/*`, and the JWT sign-in in `src/lib/sf-service-account.ts`. Lift the queries; do not import that code.
-- A current member household is `Account.cs_Member__c = true`. Pin this with a test.
-- No giving or financial data, ever. Those questions belong to the Maven connector.
-- **Care records live in this app's own database**: care items, follow-ups, contact log, "texted this year" marks, users. A person is referenced by Salesforce Contact Id and household Account Id, with the name cached.
-- Salesforce results are cached in the database for the day so screens are fast and the database is not woken by polling.
+A central landing page that helps staff understand what needs their attention.
 
-## Privacy
-- A note is visible to all clergy by default. The author can mark it private; then only the author sees it, and others see only that a contact happened and when.
-- Caregivers (later) see only care items assigned to them and their own notes. They never see clergy notes.
-- Pastoral note text is never emailed, pushed or logged.
+- New incident reports awaiting review.
+- New cases awaiting assignment.
+- Active cases.
+- My assigned cases.
+- Cases, individuals, and institutions I follow.
+- Upcoming follow-ups.
+- Overdue tasks.
+- Recent case activity.
 
-## Connector (MCP)
-A small set of tools, each acting as the signed-in person with exactly their access:
-- who needs me today (dates today, follow-ups due, open care items)
-- upcoming dates for a window
-- find a person; get a person's page
-- log a contact
-- add someone to the care list; set, move or close a follow-up; close a care item
+### 2. Intake and Inbox
 
-## Not in v1
-Reminders of any kind (no email, no push). Import from other systems. Writing to Salesforce. Sending texts from the app. Scheduled jobs that run more than once a day.
+Incidents and requests for support arrive through multiple channels:
 
-## Constraints learned from MavenAI
-- The database bills by awake time. No polling crons. At most one daily job.
-- Health and error alerts must not depend on the database they report on.
-- Deploy only from git. The build must not run migrations against production implicitly; migrations are an explicit step.
-- Tests must never be able to reach the production database.
+- JCRC's formal website reporting form.
+- Emails.
+- Phone calls.
+- Meetings and conversations.
+- Direct outreach to staff.
+- Other informal reporting channels.
 
-## Address
-`care.centralreform.org`. Until then, `crc-care.vercel.app`.
+Staff can quickly capture a report without needing to complete every field immediately.
 
-# v2 — a care system, not only a morning tool
+Incoming reports can be reviewed, assigned, connected to an existing case, converted into a new case, or closed without further action.
 
-Decided by Daniel on 2026-11-24. The full analysis is `docs/planning/2026-11-24-gap-analysis/GAP-ANALYSIS.md`. Where v2 and v1 disagree, v2 wins. Two v1 rules do not change: Salesforce is read-only, and pastoral note text is never emailed, pushed or logged.
+Staff can also initiate cases directly without going through the shared inbox.
 
-## What changes
-- **Intake.** Needs arrive by quick capture in the app, by telling Claude, by email to a `care@` address, by a phone dictation shortcut, by a staff quick-add and by a public form. There is no dedicated text number.
-- **Inbox.** Every arrival is a proposal. Nothing from volunteers, congregants or email reaches the care list until clergy accept it. The one exception (Daniel, 2026-11-25): staff and Mitzvah Corps leads add directly, see the roles below. A rabbi's own capture is read straight back to that rabbi to confirm and never sits in the shared Inbox.
-- **AI inside the app.** Approved. The app may call a Claude model on the server to sort arrivals. It is sent the message and a short list of candidate people, never a person's history. Retention terms are confirmed before any pastoral text is sent.
-- **People outside Salesforce** can be cared for. They are stored only in this app and tagged as such.
-- **Restricted items.** A care item can be restricted to named clergy. By default other clergy see only "In Rabbi X's care"; per item this can be set to nothing at all. No role, the owner included, overrides it.
-- **Journeys.** Templates create follow-ups: bereavement year, illness and hospital, standing check-ins, new baby and simchas.
-- **Volunteers** get a link that needs no account: claim a task, mark it done. A task never carries a diagnosis or a note.
-  On their own page, beside Done, a volunteer who finds more than they came for can send **"Something a rabbi should know"**, under one line of guidance: a volunteer is not expected to handle an emergency; in an emergency, call 911. It arrives in the clergy Inbox as an ordinary proposal from "A volunteer", the server writing their first name and the task's label and date above their words. Nothing is refused for what it says (only empty, too long or bad characters), and three a claim a day.
-  The poster and the coordinator see only that a volunteer flagged something for the rabbis, and when; never the words. Nothing of a care item the task is linked to goes into it, and when that item is restricted only its owner and the clergy named on it see the flag (Inbox, count, connector, notices). Such a flag can only be added to that same item, or dismissed. A flood past 30 an hour is still kept, just not read by the AI or announced; past 200 an hour a flag is refused with "try again".
-  Known gap, failing closed: a flag on a restricted item whose owner has left, with nobody named on it, is seen by no one until someone is named on the item.
-- **Refer to Mitzvah Corps.** From a person's page (or by telling Claude) a rabbi sends the Mitzvah Corps lead what a volunteer needs: the kind of help, whether the person has said yes, how to reach them, whether the address may be shared, who is already involved, and whatever else the rabbi chooses to say. Nothing is copied from the care record: no category, no link into it.
-  The lead sees it under "Referred by the rabbis" on their home, takes it, and closes it with one line the rabbis read on the person's page. While "a rabbi will ask first" the lead does not see it at all; it reaches her once a rabbi marks that the person agreed, or that she should ask. Other rabbis see that the person was referred, not by whom. What the rabbi tells the lead in a referral is the rabbi's to decide (Daniel, 2026-11-25: "Rabbi decides for sure. But broadly that's not the role of this app"): the app does not refuse or police the words. Volunteer tasks and public pages still never carry a reason. Nothing written is erased when a referral closes, and a closed referral is never deleted: the rabbis read all of it on the person's page. One nobody has taken after 60 days is withdrawn.
-- **Mi Sheberach list**, with consent and expiry.
-- **Outbound.** A contentless morning summary to the team, asks to volunteers, a thank-you to reporters. By email, push, or the sender's own phone.
-- **No radar.** The app shows only what people put in.
+The goal is to integrate JCRC's existing website reporting form directly into the intake system, eliminating the need to manually forward reports to the entire Education Team.
 
-## Roles
-`owner`, `clergy`, `caregiver` as before, plus:
-- `staff` (front office): report a need; see that it was picked up, nothing else. Staff and leads also **add directly**: a member straight onto a named rabbi's care list (optionally restricted to that rabbi) and a name straight onto the Mi Sheberach list, not yet confirmed. It is write-only: they see neither list, and the answer never says whether the person is already in care.
-- `lead` (Mitzvah Corps lead): post and assign volunteer tasks; see logistics, never clergy notes.
-- `senior_staff`: a coverage picture without names; report a need.
-Congregants have no account; they use the public form.
+Original reports should be preserved in accordance with JCRC's data retention policy.
 
-## What is kept
-Decided by Daniel on 2026-11-25. Asked whether a report's words should be refused or erased, he said: "When anyone writes, nothing should be refused. We want to maintain that information because that's useful for the rabbis to see." Asked about the timed deletions of what clergy write, he said: "I want it all kept." These replace the earlier rules (notes deleted three years after a care item closed unless marked "keep"; a report's words erased once it was accepted or dismissed; agenda entries deleted after 90 days; closed referrals deleted after 90 days).
+### 3. Triage and Case Assignment
 
-- **Care notes** are not deleted on a timer: a care item's own text, its contact log notes and its follow-ups stay as written, however long ago it closed. The "Keep these notes" switch is gone, as there is nothing left for it to switch off.
-- **A report's words** stay after a rabbi accepts or dismisses it. Only clergy read them back, as "Original report" on the care item it became, and only those who can see that item: a restricted item's original words are for its owner and the clergy named on it, the owner role included in "nobody else". When a sensitive report was added to an existing item as a note private to the rabbi who accepted it, the original words are that rabbi's alone too. A dismissed report's words are kept for the clergy who could have reviewed it, and shown to them under "Closed without action", a quiet link at the foot of the Inbox: newest closed first, with when it arrived, when and by whom it was closed, and where it came from. A rabbi's own capture there is theirs alone. Reopen puts a report back in the Inbox as pending, with its words only: the AI reading and a public sender's details, cleared at the dismissal, do not come back ("Read it again" can make a new reading). The reporter then sees it as pending again. Staff, leads, senior staff, caregivers and the person who sent the report never read them back: a reporter still sees only a date and a status. The AI's reading of a report is still cleared on the decision. The words are never in a log, an email, a push notice, an audit row or the connector.
-- **Agenda entries** and their words are not deleted on a timer. A discussed entry still leaves the screen after two weeks.
-- **Mitzvah Corps referrals** that have closed are kept, with the lead's one line.
-- One exception, unchanged: when a rabbi leaves the clergy or is deactivated, their own unreviewed captures (which only they could ever have reviewed) are dismissed and their words erased.
+The application uses a hybrid model of centralized triage and staff self-assignment.
 
-**Contact details** are kept too. Decided by Daniel on 2026-11-25, asked about the timers on the contact details of people outside the staff: "Keep everything." The congregation keeps them so the rabbis and the Mitzvah Corps lead can reach the person again. The public pages say the congregation keeps them and promise no removal (Daniel, 2026-11-26); there is no removal button. These replace the earlier timers:
-- Volunteers who claim a task keep their name and contact (it was cleared a month after the date, or 24 months later for "you may ask me again").
-- Meal helpers keep their name and email (it was cleared a month after the page ended, unless they ticked "you may ask me again").
-- A public sender who agreed to be thanked keeps their name and email on the accepted report (it was cleared 30 days after the decision).
-- Roster members who left keep their details (they were cleared 30 days after leaving). They are still never asked again.
-- Visiting list entries that were taken off the list are kept, with their visits (they were deleted 30 days later).
-"You may ask me again" still decides who is offered as a past helper; it no longer decides what is kept.
+- A designated staff member oversees incoming formal reports.
+- The designated staff member receives notifications of new reports.
+- New cases awaiting assignment remain visible to the entire Education Team.
+- Staff can independently initiate cases and assign themselves as case lead.
+- Cases can be assigned or reassigned to other staff members.
+- Each assigned case has one designated lead and may have multiple participating staff members.
+- Staff can follow cases without being directly responsible for them.
 
-The timers that remain concern words on sign-ups, public links and operational records:
-- A public sender's name and contact as stated in the report are cleared when a rabbi decides it, except the name and email of a sender who agreed to be thanked.
-- A month after a task's date or a meal page's end: the notes on sign-ups, what was being brought, the family's thanks, the page's or task's place and contact line, the blocks on it, a finished shiva sheet's "bringing" lines, and the public and personal links.
-- Volunteer sign-ups still pending after 14 days are deleted, as nobody accepted them.
-- A referral nobody took is withdrawn after 60 days; nothing written in it is erased.
-- Capture keys unused for 180 days, set-aside suggestions, rate-limit counters, and the email and notification logs: as before.
+The application should surface relevant institutional and individual case history during the triage process.
 
-## Still true
-At most one daily scheduled job. Inbound email and form posts are single requests, not polling.
+### 4. Case Management
+
+A case represents an incident or issue requiring JCRC attention, intervention, or follow-up.
+
+Each case should support:
+
+- Case title.
+- Incident date.
+- Report date.
+- Description.
+- Incident category.
+- Geographic location.
+- Source of report.
+- Reporting individual or individuals.
+- Other associated individuals.
+- Associated institutions.
+- Designated case lead.
+- Additional participating staff.
+- Followers.
+- Priority.
+- Status.
+- Case notes and activity history.
+- Follow-up tasks.
+- Supporting documentation.
+- Resolution and outcomes.
+
+Multiple reports may relate to a single case. Multiple cases may relate to the same individual or institution.
+
+#### Case Statuses
+
+- **New (awaiting assignment):** A case has been opened but does not yet have a designated case lead.
+- **Active:** A case has been assigned and remains open, including cases awaiting a response or being monitored.
+- **Closed:** No further active casework is currently anticipated.
+
+New cases automatically become Active when a case lead is assigned.
+
+Closed cases remain searchable and can be reopened when needed.
+
+Closing a case does not prevent staff from continuing to follow or maintain contact with the associated individuals and institutions.
+
+### 5. Individuals and Institutions
+
+Individuals and institutions are distinct but connected records.
+
+#### Individuals
+
+Individual records may include:
+
+- Name.
+- Contact information.
+- Role or position.
+- Institutional affiliations.
+- Associated cases.
+- Communication history.
+- Follow-up tasks.
+- Staff followers.
+- Salesforce record identifier, where applicable.
+
+Individuals may include reporting parties, parents, students, school administrators, educators, community members, and other stakeholders.
+
+A case may involve multiple individuals with different roles.
+
+#### Institutions
+
+Institutional records may include:
+
+- Institution name.
+- Institution type.
+- Location.
+- Parent institution, where applicable.
+- Associated individuals.
+- Current and historical cases.
+- Communication and meeting history related to casework.
+- Follow-up tasks.
+- Staff followers.
+- Salesforce record identifier, where applicable.
+
+Examples of institutions include:
+
+- K–12 schools.
+- School districts.
+- Colleges and universities.
+- Government agencies.
+- Workplaces.
+- Religious institutions.
+- Community organizations.
+- Other organizations.
+
+The application should support relationships between institutions, such as an individual school belonging to a larger school district.
+
+Staff should be able to follow both the person reporting an incident and the institution involved.
+
+For example, a parent may report an antisemitic incident at a school. JCRC may have an existing relationship with the school administration and a history of previous incidents at that school. The application should connect these records while allowing staff to independently maintain communication and follow-ups with both the parent and the school administration.
+
+The application should provide a longitudinal understanding of casework-related relationships rather than treating every incident as an isolated event.
+
+### 6. Case Notes and Activity History
+
+Staff can document:
+
+- Phone calls.
+- Emails.
+- Meetings.
+- Internal discussions.
+- Research.
+- Educational interventions.
+- Advocacy efforts.
+- Institutional responses.
+- Other relevant developments.
+
+Entries identify the author and date.
+
+The application should maintain a chronological history of activity associated with each case, individual, and institution.
+
+Staff should be able to associate a single interaction with multiple relevant records without having to enter the same information multiple times.
+
+### 7. Tasks and Follow-Ups
+
+Follow-ups may be associated with:
+
+- A case.
+- An individual.
+- An institution.
+
+Each follow-up includes:
+
+- Description.
+- Assigned staff member.
+- Due date.
+- Completion status.
+- Relevant records.
+- Optional recurring schedule.
+
+Staff receive dashboard and email reminders about upcoming and overdue responsibilities.
+
+Email reminders should not contain sensitive case details.
+
+Completing a follow-up does not automatically close the associated case.
+
+Follow-ups may continue after a case is closed.
+
+Microsoft Teams and Outlook calendar integration may be considered in the future.
+
+### 8. Reporting and Outcomes
+
+The application should help JCRC understand both the volume and impact of its casework.
+
+Reporting capabilities should include:
+
+- Number of incidents reported.
+- Number of cases opened and closed.
+- Number of active cases.
+- Incident categories.
+- Geographic distribution.
+- Institutional sectors.
+- Recurring incidents and institutional patterns.
+- Types of JCRC interventions.
+- Case outcomes.
+- Institutional changes resulting from JCRC engagement.
+- Staff caseloads.
+- Outstanding follow-ups.
+
+Reporting should distinguish between incidents, cases, and individual reports to avoid double-counting.
+
+The application should support qualitative outcomes as well as quantitative measures.
+
+Reporting categories should align with JCRC's existing Salesforce data structure wherever possible.
+
+## Salesforce Integration
+
+Salesforce integration is a central objective of JCRC Casework.
+
+JCRC currently uses Salesforce to document incidents and maintain organizational records. However, Salesforce does not currently provide the most effective interface for managing day-to-day casework, assignments, follow-ups, and team collaboration.
+
+JCRC Casework should provide a more usable interface for this work while maintaining Salesforce as the central organizational database wherever practical.
+
+The goal is to eliminate duplicate data entry and the need for separate static casework spreadsheets.
+
+### Integration Objectives
+
+- Search existing Salesforce contacts and institutions.
+- Connect existing Salesforce records to cases.
+- Retrieve relevant contact and institutional information.
+- Access existing incident history.
+- Create and update appropriate records in Salesforce.
+- Synchronize casework information between the application and Salesforce.
+- Avoid duplicate contact, institution, and incident records.
+- Maintain consistent reporting categories.
+
+The original Chesed application uses read-only Salesforce access. JCRC Casework will require additional development to support appropriate two-way integration.
+
+JCRC's designated Salesforce leads should be involved in determining:
+
+- Existing Salesforce objects and fields.
+- Which records and fields should be synchronized.
+- Which system serves as the source of truth for each type of information.
+- Appropriate API access and permissions.
+- How duplicate records and conflicting updates are handled.
+- Treatment of case notes and sensitive information.
+
+Initial development and testing may use an independent demonstration database with fictional records.
+
+Salesforce integration should be established and verified before the application becomes the team's primary operational casework tool.
+
+## Privacy and Security
+
+Casework may involve sensitive personal information, minors, educational records, and confidential communications.
+
+- Authentication is required for access to internal records.
+- Access is limited to authorized JCRC staff.
+- All authorized Education Team members have shared access to casework records.
+- Sensitive information must not appear in application logs, routine email notifications, or error messages.
+- Administrative and significant record changes should be auditable.
+- Access must be revocable when staff leave the organization.
+- Database credentials and authentication secrets must be stored securely.
+- Data retention, deletion, backup, and export policies must be established before production use.
+- Public reporting mechanisms must not expose internal records.
+- Demo and production data must remain separate.
+
+No actual casework data should be entered until authentication, authorization, database security, backups, and privacy safeguards have been verified.
+
+## AI Integration
+
+AI may eventually assist staff with:
+
+- Organizing incoming reports.
+- Identifying potential duplicate records.
+- Suggesting incident categories.
+- Summarizing case activity.
+- Identifying outstanding follow-ups.
+- Preparing aggregate reports.
+
+Staff remain responsible for reviewing and confirming AI-generated outputs.
+
+No sensitive case information should be transmitted to an external AI service until appropriate privacy, security, and data retention arrangements have been established.
+
+AI integration is not required for the initial release.
+
+## Accessibility and Usability
+
+- Clear, intuitive navigation.
+- Responsive desktop and mobile layouts.
+- WCAG AA accessibility target.
+- Keyboard and screen-reader support.
+- Minimal required fields for initial intake.
+- Searchable and filterable records.
+- Efficient documentation and follow-up workflows.
+- Consistent terminology throughout the application.
+
+The application should reduce administrative burden rather than create additional work for staff.
+
+## Primary Navigation
+
+The application should include the following primary sections:
+
+- Dashboard
+- Inbox
+- Cases
+- People
+- Institutions
+- Follow-ups
+- Reporting
+
+Administrative settings and staff management should be accessible to authorized administrators.
+
+## Development Roadmap
+
+### Phase 1 — Core Casework Prototype
+
+- JCRC branding and navigation.
+- Dashboard.
+- Incident intake and inbox.
+- Triage and case assignment.
+- Case management.
+- Individual and institutional records.
+- Staff assignments and followers.
+- Case notes and activity history.
+- Follow-up tasks.
+- Fictional demonstration data.
+
+### Phase 2 — Operational Integration
+
+- Microsoft 365 authentication.
+- Shared staff access.
+- Salesforce integration, beginning with read-only access and progressing to approved two-way synchronization.
+- Formal website reporting integration.
+- Email reminders.
+- Reporting and analytics.
+- Supporting document management.
+- Security and privacy review.
+- Staff testing.
+
+### Phase 3 — Future Enhancements
+
+- Incident response templates.
+- Additional intake channels.
+- AI-assisted workflows.
+- Advanced institutional reporting.
+- Microsoft Teams and Outlook calendar integration.
+- Expanded access across JCRC departments.
+- Potential expansion into proactive institutional engagement.
+
+## Scope of Initial Release
+
+The initial release focuses exclusively on incident response and case management.
+
+JCRC already has a separate system for proactive institutional engagement and relationship-building that is functioning well. The initial application should not replace or duplicate that system.
+
+Casework-related institutional relationships and follow-ups remain within scope.
+
+The underlying data structure should accommodate potential future expansion without requiring a complete rebuild.
+
+Pastoral care functionality inherited from the original application is outside the scope of JCRC Casework, including:
+
+- Birthdays and anniversaries.
+- Yahrzeits and other lifecycle dates.
+- Prayer lists.
+- Meal coordination.
+- Shiva coordination.
+- Volunteer caregiving.
+- Congregational household and membership tracking.
+
+## Technical Principles
+
+- Maintain version-controlled application code in GitHub.
+- Maintain organizational ownership of the application.
+- Use the existing Vercel and Neon PostgreSQL demonstration infrastructure, subject to hosting eligibility.
+- Prioritize free or existing organizational resources.
+- Obtain approval before introducing paid services.
+- Run database migrations explicitly rather than automatically during production builds.
+- Ensure automated tests cannot access the production database.
+- Avoid unnecessary database polling.
+- Maintain separate demonstration and production environments.
+- Preserve useful security and accessibility principles from the original application.
+- Retain appropriate attribution and comply with the original application's license.
+
+## Application Identity
+
+- Application name: JCRC Casework
+- Organization: Jewish Community Relations Council of Minnesota and the Dakotas
+- Short organization name: JCRC
+- GitHub repository: jcrcminndak/casework
+- Initial hosting: Vercel demonstration environment
+- Future organizational web address: To be determined
