@@ -20,5 +20,8 @@ export async function saveActivity(form: FormData) {
     if(institutions.length) await tx.insert(jcrcActivityInstitutions).values(institutions.map(institutionId=>({activityId:row.id,institutionId})));
   });
   revalidatePath('/activities');
+  revalidatePath('/cases');
+  const returnCase = form.get('returnCase');
+  if (typeof returnCase === 'string' && cases.includes(returnCase)) redirect('/cases?id='+returnCase+'#activity-history');
   redirect('/activities');
 }

@@ -4,9 +4,10 @@ import { notFound } from 'next/navigation';
 import { AppShell } from '@/components/shell/app-shell';
 import { btnPrimary, btnQuiet, cardClass, inputClass, labelClass } from '@/components/ui';
 import { getDb } from '@/server/db/client';
-import { jcrcCases, jcrcCollaborators, jcrcIndividuals, jcrcInstitutions, jcrcCaseIndividuals, jcrcCaseInstitutions, users } from '@/server/db/schema';
+import { jcrcActivities, jcrcActivityCases, jcrcCases, jcrcCollaborators, jcrcIndividuals, jcrcInstitutions, jcrcCaseIndividuals, jcrcCaseInstitutions, users } from '@/server/db/schema';
 import { requireCaseActor, uuidPattern } from './access';
 import { saveCase } from './actions';
+import { saveActivity } from '../activities/actions';
 export const dynamic = 'force-dynamic';
 export const metadata = {title:'Cases · JCRC Casework'};
 export default async function Cases({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}) {
@@ -25,6 +26,7 @@ export default async function Cases({searchParams}:{searchParams:Promise<Record<
     const institutions=await db.select().from(jcrcInstitutions).orderBy(jcrcInstitutions.name);
     const linkedPeople=record?await db.select().from(jcrcCaseIndividuals).where(eq(jcrcCaseIndividuals.caseId,record.id)):[];
     const linkedInstitutions=record?await db.select().from(jcrcCaseInstitutions).where(eq(jcrcCaseInstitutions.caseId,record.id)):[];
+    const history = record ? await db.select({activity:jcrcActivities,author:users.name}).from(jcrcActivityCases).innerJoin(jcrcActivities,eq(jcrcActivities.id,jcrcActivityCases.activityId)).leftJoin(users,eq(users.id,jcrcActivities.authorId)).where(eq(jcrcActivityCases.caseId,record.id)).orderBy(desc(jcrcActivities.occurredAt),desc(jcrcActivities.createdAt)) : [];
     return <AppShell actor={actor} title={record ? 'Case record' : 'New case'} wide>
       <Link href="/cases" className={btnQuiet}>Back to cases</Link>
       <p className="my-4 text-sm text-rubric">Demonstration only. Use fictional information. Demo records may be reset automatically.</p>
@@ -45,6 +47,20 @@ export default async function Cases({searchParams}:{searchParams:Promise<Record<
         <label className={labelClass}>Resolution / closing notes<textarea className={`${inputClass} py-2`} name="resolution" rows={3} maxLength={20000} defaultValue={record?.resolution ?? ''}/></label>
         <button className={btnPrimary} type="submit">{record?'Save changes':'Create case'}</button>
       </form>
+      {record && <section className="mt-6 grid gap-4" id="activity-history">
+        <h2 className="text-xl font-bold">Activity history</h2>
+        <form action={saveActivity} className={`${cardClass} grid gap-4`}>
+          <h3 className="font-bold">Log an activity for this case</h3>
+          <input type="hidden" name="cases" value={record.id}/>
+          <input type="hidden" name="returnCase" value={record.id}/>
+          <label className={labelClass}>Type<select name="kind" className={inputClass}>{[['call','Phone call'],['email','Email'],['meeting','Meeting'],['text','Text message'],['note','General note'],['other','Other']].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+          <label className={labelClass}>Date<input type="date" name="date" required className={inputClass}/></label>
+          <label className={labelClass}>Description<textarea name="body" required maxLength={20000} rows={4} className={`${inputClass} py-2`}/></label>
+          <p className="text-sm text-rubric">This activity will be linked to this case. Save any changes to the case above before logging an activity.</p>
+          <button type="submit" className={btnPrimary}>Save activity</button>
+        </form>
+        {history.length===0?<p>No activities recorded for this case yet.</p>:history.map(({activity:a,author})=><article key={a.id} className={cardClass}><p className="font-bold capitalize">{a.kind} · {a.occurredAt.toISOString().slice(0,10)}</p><p className="text-sm text-rubric">Recorded by {author??'Staff member'} · {a.createdAt.toISOString().slice(0,10)}</p><p className="whitespace-pre-wrap break-words">{a.body}</p></article>)}
+      </section>}
     </AppShell>;
   }
   const q = typeof p.q === 'string' ? p.q.trim().slice(0,200) : '';
