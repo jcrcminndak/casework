@@ -13,6 +13,9 @@ export function proxy(request: NextRequest) {
   if (moved) return NextResponse.redirect(moved, 308);
   // The demo build has no sign-in and no connector: those addresses do not exist there.
   if (isDemo() && DEMO_ABSENT.test(request.nextUrl.pathname)) return new NextResponse(null, { status: 404 });
+  if (isDemo() && /^\/(?:inbox|jcrc-inbox)(?:\/|$)/.test(request.nextUrl.pathname)) {
+    return NextResponse.redirect(new URL("/cases", request.url), 303);
+  }
   const nonce = newNonce();
   // Only the connector's consent page may submit a form that redirects to Claude (see csp.ts).
   const formActionExtra = request.nextUrl.pathname === CONSENT_PATH ? CONSENT_FORM_ACTION : [];

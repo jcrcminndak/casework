@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import nextConfig from "../next.config";
 import { proxy } from "@/proxy";
 import { buildCsp } from "@/server/security/csp";
@@ -45,4 +45,17 @@ describe("security headers", () => {
     for (const feature of ["camera", "microphone", "geolocation", "payment"]) expect(pp).toContain(`${feature}=()`);
     expect(all.find((h) => h.key === "X-Frame-Options")?.value).toBe("DENY");
   });
+});
+
+it("redirects legacy Inbox URLs to Cases in the demo", () => {
+  vi.stubEnv("NEXT_PUBLIC_CARE_DEMO", "on");
+  try {
+    for (const path of ["/inbox", "/inbox/closed", "/jcrc-inbox"]) {
+      const response = proxy(new NextRequest(`http://localhost:3000${path}`));
+      expect(response.status).toBe(303);
+      expect(response.headers.get("location")).toBe("http://localhost:3000/cases");
+    }
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });
