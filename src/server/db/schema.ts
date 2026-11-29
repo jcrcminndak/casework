@@ -1260,3 +1260,26 @@ export const jcrcActivityIndividuals = pgTable('jcrc_activity_individuals', {
 export const jcrcActivityInstitutions = pgTable('jcrc_activity_institutions', {
   activityId: uuid('activity_id').notNull().references(() => jcrcActivities.id), institutionId: uuid('institution_id').notNull().references(() => jcrcInstitutions.id),
 }, t => [primaryKey({columns:[t.activityId,t.institutionId]}), index('jcrc_activity_institution_idx').on(t.institutionId)]);
+
+// JCRC tasks and follow-ups. Optional links allow standalone tasks.
+export const jcrcTasks = pgTable('jcrc_tasks', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  title: text('title').notNull(), description: text('description'),
+  assignedUserId: uuid('assigned_user_id').notNull().references(() => users.id),
+  createdBy: uuid('created_by').notNull().references(() => users.id),
+  dueDate: date('due_date'), priority: text('priority').notNull().default('normal'),
+  caseId: uuid('case_id').references(() => jcrcCases.id),
+  individualId: uuid('individual_id').references(() => jcrcIndividuals.id),
+  institutionId: uuid('institution_id').references(() => jcrcInstitutions.id),
+  completedAt: timestamp('completed_at', {withTimezone:true}),
+  completedBy: uuid('completed_by').references(() => users.id),
+  createdAt: createdAt(), updatedAt: updatedAt(),
+}, t => [
+  check('jcrc_task_priority', sql`${t.priority} in ('low', 'normal', 'high')`),
+  check('jcrc_task_completion', sql`(${t.completedAt} is null) = (${t.completedBy} is null)`),
+  index('jcrc_task_assigned_user_id_idx').on(t.assignedUserId),
+  index('jcrc_task_due_date_idx').on(t.dueDate),
+  index('jcrc_task_case_id_idx').on(t.caseId),
+  index('jcrc_task_individual_id_idx').on(t.individualId),
+  index('jcrc_task_institution_id_idx').on(t.institutionId),
+]);

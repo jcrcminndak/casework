@@ -162,6 +162,13 @@
       "when": 1795907428077,
       "tag": "0022_jcrc_foundation",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795907428078,
+      "tag": "0023_jcrc_tasks",
+      "breakpoints": true
     }
   ]
 }
