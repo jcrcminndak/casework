@@ -169,6 +169,13 @@
       "when": 1795907428078,
       "tag": "0023_jcrc_tasks",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795907428079,
+      "tag": "0024_jcrc_intake",
+      "breakpoints": true
     }
   ]
 }

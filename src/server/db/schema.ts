@@ -1283,3 +1283,20 @@ export const jcrcTasks = pgTable('jcrc_tasks', {
   index('jcrc_task_individual_id_idx').on(t.individualId),
   index('jcrc_task_institution_id_idx').on(t.institutionId),
 ]);
+
+// JCRC intake reports: preserve original submission separately from case records.
+export const jcrcIntakeReports = pgTable('jcrc_intake_reports', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  title: text('title').notNull(), body: text('body').notNull(),
+  reporterName: text('reporter_name'), reporterEmail: text('reporter_email'), reporterPhone: text('reporter_phone'),
+  source: text('source').notNull().default('staff'), status: text('status').notNull().default('new'),
+  submittedBy: uuid('submitted_by').references(() => users.id),
+  caseId: uuid('case_id').references(() => jcrcCases.id),
+  reviewedBy: uuid('reviewed_by').references(() => users.id),
+  reviewedAt: timestamp('reviewed_at', {withTimezone:true}), reviewNotes: text('review_notes'),
+  createdAt: createdAt(), updatedAt: updatedAt(),
+}, t => [
+  check('jcrc_intake_status', sql`${t.status} in ('new', 'under_review', 'converted', 'linked', 'archived')`),
+  check('jcrc_intake_case_link', sql`(${t.status} in ('converted', 'linked')) = (${t.caseId} is not null)`),
+  index('jcrc_intake_status_idx').on(t.status), index('jcrc_intake_case_idx').on(t.caseId), index('jcrc_intake_created_idx').on(t.createdAt),
+]);
