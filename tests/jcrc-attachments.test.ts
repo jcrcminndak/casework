@@ -100,22 +100,22 @@ describe('JCRC attachments', () => {
     }
   });
 
-  it('accepts public-form categories and preserves previously saved categories', async () => {
-    await db.update(jcrcCases).set({ category: 'Legacy category' }).where(eq(jcrcCases.id, caseId));
+  it('accepts education incident categories and preserves previously saved categories', async () => {
+    await db.update(jcrcCases).set({ category: 'Flyering' }).where(eq(jcrcCases.id, caseId));
     const form = new FormData();
     form.set('id', caseId);
     form.set('title', 'Updated case');
     form.set('status', 'open');
-    form.set('category', 'Legacy category');
+    form.set('category', 'Flyering');
     await expect(saveCase(form)).rejects.toMatchObject({ digest: expect.stringContaining('saved=updated#case-save-status') });
 
     form.set('category', 'Unlisted category');
     await expect(saveCase(form)).rejects.toThrow('Invalid case category');
 
-    form.set('category', 'Property Damage or Vandalism');
+    form.set('category', 'Flyers, graffiti, or symbols');
     await expect(saveCase(form)).rejects.toMatchObject({ digest: expect.stringContaining('saved=updated#case-save-status') });
     const [updated] = await db.select().from(jcrcCases).where(eq(jcrcCases.id, caseId));
-    expect(updated.category).toBe('Property Damage or Vandalism');
+    expect(updated.category).toBe('Flyers, graffiti, or symbols');
   });
 
   it('moves unlinked submissions into Cases without losing their original evidence', async () => {

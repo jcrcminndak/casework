@@ -33,7 +33,7 @@ export async function ensureDemoCaseworkExamples(db: Db, now = new Date()): Prom
     // The active case claims the seed inside the same transaction as its related rows.
     // Concurrent visits wait on the primary key and skip the seed after the first commit.
     const [active] = await tx.insert(jcrcCases).values({
-      id: activeId, title: "Flyers near Maple Crossing School", category: "Flyering",
+      id: activeId, title: "Flyers near Maple Crossing School", category: "Flyers, graffiti, or symbols",
       description: "A parent reported antisemitic flyers near a fictional school. Staff are coordinating a follow-up with the district.",
       status: "active", source: "demo-example", leadUserId: educator, createdBy: administrator,
       incidentDate: date(-4), reportDate: date(-3), createdAt: at(-3),
@@ -42,12 +42,12 @@ export async function ensureDemoCaseworkExamples(db: Db, now = new Date()): Prom
 
     await tx.insert(jcrcCases).values([
       {
-        id: unassignedId, title: "Online message reported by a community center", category: "Cyber/Social Media Threat",
-        description: "A staff member at a fictional community center reported a concerning message and requested a follow-up.",
+        id: unassignedId, title: "Online message reported by a community center", category: "Threat or physical incident",
+        description: "A staff member at a fictional community center reported a threatening online message and requested a follow-up.",
         status: "new", source: "demo-example", createdBy: administrator, incidentDate: date(-1), reportDate: date(-1), createdAt: at(-1),
       },
       {
-        id: closedId, title: "Graffiti at Willow Bend Library", category: "Property Damage or Vandalism",
+        id: closedId, title: "Graffiti at Willow Bend Library", category: "Flyers, graffiti, or symbols",
         description: "A librarian at a fictional library reported antisemitic graffiti on an outdoor sign.",
         status: "closed", source: "demo-example", leadUserId: educator, createdBy: administrator,
         incidentDate: date(-10), reportDate: date(-10), createdAt: at(-10), closedAt: at(-4),

@@ -53,7 +53,7 @@ export default async function Cases({searchParams}:{searchParams:Promise<Record<
       <form action={saveCase} className={`${cardClass} grid gap-4`}>
         <input type="hidden" name="id" value={record?.id ?? ''}/>
         <label className={labelClass}>Case title<input className={inputClass} name="title" required maxLength={200} defaultValue={record?.title}/></label>
-        <label className={labelClass}>Category
+        <label className={labelClass}>What happened?
           <select className={inputClass} name="category" defaultValue={record?.category ?? ''}>
             <option value="">Uncategorized</option>
             {record?.category && !caseCategories.includes(record.category) &&
