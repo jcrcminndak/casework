@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { and, desc, eq, ilike, inArray, or } from 'drizzle-orm';
 import { notFound, redirect } from 'next/navigation';
 import { AppShell } from '@/components/shell/app-shell';
-import { btnPrimary, btnQuiet, cardClass, inputClass, labelClass } from '@/components/ui';
+import { btnPrimary, btnQuiet, btnSelected, cardClass, inputClass, labelClass } from '@/components/ui';
 import { getDb } from '@/server/db/client';
 import { jcrcCases, jcrcCollaborators, jcrcIndividuals, jcrcInstitutions, jcrcCaseIndividuals, jcrcCaseInstitutions, jcrcIntakeReports, users } from '@/server/db/schema';
 import { requireCaseActor, uuidPattern } from './access';
@@ -105,6 +105,8 @@ export default async function Cases({searchParams}:{searchParams:Promise<Record<
   }
   const q = typeof p.q === 'string' ? p.q.trim().slice(0,200) : '';
   const status = p.status === 'new' || p.status === 'active' || p.status === 'closed' ? p.status : undefined;
+  const allCasesSelected = !status && !q;
+  const unassignedSelected = status === 'new' && !q;
   const [earlierSubmission] = await db.select({ id: jcrcIntakeReports.id }).from(jcrcIntakeReports)
     .where(inArray(jcrcIntakeReports.status, ['new', 'under_review', 'archived'])).limit(1);
   const rows = await db.select().from(jcrcCases).where(and(status ? eq(jcrcCases.status,status) : undefined,q ? or(ilike(jcrcCases.title,`%${q}%`),ilike(jcrcCases.category,`%${q}%`)) : undefined)).orderBy(desc(jcrcCases.updatedAt)).limit(200);
@@ -112,7 +114,12 @@ export default async function Cases({searchParams}:{searchParams:Promise<Record<
     <p className="mb-4 text-sm text-rubric">Demonstration only. Use fictional information.</p>
     <nav aria-label="Cases" className="mb-4 flex flex-wrap gap-2">
       <Link href="/cases?id=new" className={btnPrimary}>+ New case</Link>
-      <Link href="/cases?status=new" className={btnQuiet}>Unassigned</Link>
+      <Link href="/cases" aria-current={allCasesSelected ? 'page' : undefined} className={allCasesSelected ? btnSelected : btnQuiet}>
+        All cases
+      </Link>
+      <Link href="/cases?status=new" aria-current={unassignedSelected ? 'page' : undefined} className={unassignedSelected ? btnSelected : btnQuiet}>
+        Unassigned
+      </Link>
       {earlierSubmission && <Link href="/cases?view=submissions" className={btnQuiet}>Earlier submissions</Link>}
     </nav>
     <form className="mb-5 flex flex-wrap gap-2"><label className="flex-1">Search cases<input name="q" className={inputClass} defaultValue={q}/></label><label>Status<select name="status" className={inputClass} defaultValue={status ?? ''}><option value="">All cases</option><option value="new">Unassigned</option><option value="active">Active</option><option value="closed">Closed</option></select></label><button className={`${btnQuiet} self-end`}>Filter</button></form>
