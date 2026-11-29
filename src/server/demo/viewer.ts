@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { DEMO_COOKIE, demoEmail, demoPersona } from "@/lib/demo";
 import { viewerFor, type ViewerState } from "@/server/auth/viewer";
 import { getDb } from "@/server/db/client";
+import { ensureDemoCaseworkExamples } from "./casework-examples";
 import { DEMO_GATE_COOKIE, demoGateOpen } from "./gate";
 import { ensureDemoCaseworkStaff, ensureDemoInitialized } from "./reset";
 
@@ -19,5 +20,6 @@ export async function getDemoViewer(): Promise<ViewerState> {
   const db = getDb();
   await ensureDemoInitialized(db);
   await ensureDemoCaseworkStaff(db);
+  await ensureDemoCaseworkExamples(db);
   return viewerFor({ email: demoEmail(persona.key), name: persona.name });
 }

@@ -19,10 +19,11 @@ export async function saveActivity(form: FormData) {
     if(people.length) await tx.insert(jcrcActivityIndividuals).values(people.map(individualId=>({activityId:row.id,individualId})));
     if(institutions.length) await tx.insert(jcrcActivityInstitutions).values(institutions.map(institutionId=>({activityId:row.id,institutionId})));
   });
+  revalidatePath('/');
   revalidatePath('/activities');
   revalidatePath('/cases');
   const returnCase = form.get('returnCase');
-  if (typeof returnCase === 'string' && cases.includes(returnCase)) redirect('/cases?id='+returnCase+'#activity-history');
+  if (typeof returnCase === 'string' && cases.includes(returnCase)) redirect('/cases?id='+returnCase+'#case-timeline');
   revalidatePath('/contacts');
   const returnIndividual=form.get('returnIndividual'), returnInstitution=form.get('returnInstitution');
   if(typeof returnIndividual==='string' && people.includes(returnIndividual)) redirect('/contacts?kind=individual&id='+returnIndividual+'#activity-history');

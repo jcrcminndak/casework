@@ -11,7 +11,7 @@ export async function RecordTasks({kind,id}:{kind:'case'|'individual'|'instituti
  db.select({id:users.id,name:users.name,email:users.email}).from(users).where(and(eq(users.active,true),inArray(users.role,['owner','clergy']))).orderBy(users.name),
  db.select().from(jcrcTasks).where(eq(jcrcTasks[key],id)).orderBy(asc(jcrcTasks.dueDate),asc(jcrcTasks.createdAt))]);
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
- return <section className="mt-6 grid gap-4"><h2 className="text-xl font-bold">Tasks &amp; follow-ups</h2>
+ return <section id={kind === "case" ? "case-tasks" : undefined} className="mt-6 grid scroll-mt-20 gap-4"><h2 className="text-xl font-bold">Tasks &amp; follow-ups</h2>
  <form action={createTask} className={`${cardClass} grid gap-4`}><h3 className="font-bold">Create a follow-up</h3><input type="hidden" name={key} value={id}/>
  <label className={labelClass}>Task<input name="title" required maxLength={200} className={inputClass}/></label>
  <label className={labelClass}>Description<textarea name="description" maxLength={20000} rows={3} className={inputClass}/></label>

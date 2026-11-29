@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { and, asc, count, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNull, lt, between, sql } from 'drizzle-orm';
+import { endOfDueWeek } from '@/lib/casework/task-deadlines';
 import { isDemo } from '@/lib/demo';
 import { isClergyLevel, type Actor } from '@/server/access/policy';
 import { getDb } from '@/server/db/client';
@@ -14,21 +15,24 @@ export async function TodayBody({ actor }: { actor: Actor }) {
   if (!isDemo() || !isClergyLevel(actor)) return <p className={cardClass}>The JCRC dashboard is not available for this account.</p>;
   const db = getDb();
   const today = chicagoToday(new Date());
+  const weekEnd = endOfDueWeek(today);
   const mine = and(eq(jcrcTasks.assignedUserId,actor.id),isNull(jcrcTasks.completedAt));
-  const [active,newCases,openTasks,overdue,cases,tasks,activities] = await Promise.all([
+  const overdueTasks = and(mine, lt(jcrcTasks.dueDate, today));
+  const dueThisWeek = and(mine, between(jcrcTasks.dueDate, today, weekEnd));
+  const [active,newCases,week,overdue,cases,tasks,activities] = await Promise.all([
     db.select({n:count()}).from(jcrcCases).where(eq(jcrcCases.status,'active')),
     db.select({n:count()}).from(jcrcCases).where(eq(jcrcCases.status,'new')),
-    db.select({n:count()}).from(jcrcTasks).where(mine),
-    db.select({n:count()}).from(jcrcTasks).where(and(mine,lt(jcrcTasks.dueDate,today))),
+    db.select({n:count()}).from(jcrcTasks).where(dueThisWeek),
+    db.select({n:count()}).from(jcrcTasks).where(overdueTasks),
     db.select({id:jcrcCases.id,title:jcrcCases.title,status:jcrcCases.status,lead:users.name}).from(jcrcCases).leftJoin(users,eq(users.id,jcrcCases.leadUserId)).where(inArray(jcrcCases.status,['new','active'])).orderBy(sql`case when ${jcrcCases.status} = 'new' then 0 else 1 end`,desc(jcrcCases.updatedAt)).limit(8),
     db.select({id:jcrcTasks.id,title:jcrcTasks.title,dueDate:jcrcTasks.dueDate,priority:jcrcTasks.priority,caseId:jcrcTasks.caseId,individualId:jcrcTasks.individualId,institutionId:jcrcTasks.institutionId}).from(jcrcTasks).where(mine).orderBy(asc(jcrcTasks.dueDate),asc(jcrcTasks.createdAt)).limit(8),
     db.select({id:jcrcActivities.id,kind:jcrcActivities.kind,body:jcrcActivities.body,occurredAt:jcrcActivities.occurredAt,author:users.name}).from(jcrcActivities).leftJoin(users,eq(users.id,jcrcActivities.authorId)).orderBy(desc(jcrcActivities.occurredAt),desc(jcrcActivities.createdAt)).limit(6),
   ]);
   const metrics = [
-    {label:'Active cases',n:active[0]?.n??0,href:'/cases?status=active'},
+    {label:'My overdue tasks',n:overdue[0]?.n??0,href:'/tasks?view=mine&due=overdue'},
+    {label:'My tasks due this week',n:week[0]?.n??0,href:'/tasks?view=mine&due=week'},
     {label:'Unassigned cases',n:newCases[0]?.n??0,href:'/cases?status=new'},
-    {label:'My open tasks',n:openTasks[0]?.n??0,href:'/tasks?view=mine'},
-    {label:'My overdue tasks',n:overdue[0]?.n??0,href:'/tasks?view=mine'},
+    {label:'Active cases',n:active[0]?.n??0,href:'/cases?status=active'},
   ];
   return <div className="grid gap-6">
     <header><h2 className="text-2xl font-bold">Your casework at a glance</h2><p className="text-sm text-rubric">{today} · Demonstration only. Use fictional information.</p></header>

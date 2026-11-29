@@ -16,7 +16,7 @@ export async function Attachments({ kind, id }: { kind: 'case' | 'report'; id: s
     .where(eq(kind === 'case' ? jcrcAttachments.caseId : jcrcAttachments.reportId, id))
     .orderBy(desc(jcrcAttachments.createdAt));
 
-  return <section className={`${cardClass} my-6 grid gap-4`}>
+  return <section id={kind === "case" ? "case-attachments" : undefined} className={`${cardClass} my-6 grid scroll-mt-20 gap-4`}>
     <h2 className="text-lg font-bold">Attachments &amp; evidence</h2>
     <AttachmentUpload kind={kind} id={id} />
     {files.length > 0 && <ul className="divide-y divide-rule">{files.map(file => {

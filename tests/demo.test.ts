@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEMO_PERSONAS, demoEmail } from "@/lib/demo";
 import { resolveActor } from "@/server/access/actor";
@@ -9,6 +10,7 @@ import { listInbox } from "@/server/care/proposals";
 import { jcrcAttachments, jcrcCases, jcrcTasks, users } from "@/server/db/schema";
 import type { Db } from "@/server/db/types";
 import { accountId, contactId, CONTACTS, HOUSEHOLDS } from "@/server/demo/congregation";
+import { ensureDemoCaseworkExamples } from "@/server/demo/casework-examples";
 import { demoAccessCode, demoCodeMatches, demoGateOpen, demoGateToken } from "@/server/demo/gate";
 import { assertDemoDatabase, ensureDemoCaseworkStaff, ensureDemoInitialized, NotADemoDatabase, resetDemo } from "@/server/demo/reset";
 import { demoSalesforce } from "@/server/demo/salesforce";
@@ -141,6 +143,27 @@ describe("the starting story", () => {
     expect((await listVisiting(db, lead, NOW)).map((v) => v.name).sort()).toEqual(["Harold Rosen", "Ruth Friedman"]);
     expect(await listMealPages(db, lead, NOW)).toMatchObject([{ title: "the Levy family", status: "live" }]);
     expect(await listCareItems(db, lead)).toEqual([]);
+  });
+
+  it("adds one set of sample cases without overwriting existing work", async () => {
+    await ensureDemoInitialized(db, NOW);
+    const actor = await persona("rabbi");
+    const [existing] = await db.insert(jcrcCases).values({ title: "My fictional case", createdBy: actor.id }).returning();
+
+    await Promise.all([ensureDemoCaseworkExamples(db, NOW), ensureDemoCaseworkExamples(db, NOW)]);
+    const cases = await db.select().from(jcrcCases);
+    expect(cases).toHaveLength(4);
+    expect(cases.find(record => record.id === existing.id)?.title).toBe("My fictional case");
+    expect(cases.filter(record => record.source === "demo-example").map(record => record.status).sort())
+      .toEqual(["active", "closed", "new"]);
+    const active = cases.find(record => record.source === "demo-example" && record.status === "active")!;
+    await db.update(jcrcCases).set({ title: "Edited sample" }).where(eq(jcrcCases.id, active.id));
+    await ensureDemoCaseworkExamples(db, new Date(NOW.getTime() + 86_400_000));
+
+    expect(await db.select().from(jcrcCases).where(eq(jcrcCases.id, active.id)))
+      .toMatchObject([{ title: "Edited sample" }]);
+    expect(await db.select().from(jcrcAttachments)).toMatchObject([{ caseId: active.id }]);
+    expect(await db.select().from(jcrcTasks)).toHaveLength(4);
   });
 
   it("preserves cases, tasks, and attachments across days", async () => {

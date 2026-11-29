@@ -5,9 +5,10 @@ import { notFound, redirect } from 'next/navigation';
 import { AppShell } from '@/components/shell/app-shell';
 import { btnPrimary, btnQuiet, cardClass, inputClass, labelClass } from '@/components/ui';
 import { getDb } from '@/server/db/client';
-import { jcrcActivities, jcrcActivityCases, jcrcCases, jcrcCollaborators, jcrcIndividuals, jcrcInstitutions, jcrcCaseIndividuals, jcrcCaseInstitutions, jcrcIntakeReports, users } from '@/server/db/schema';
+import { jcrcCases, jcrcCollaborators, jcrcIndividuals, jcrcInstitutions, jcrcCaseIndividuals, jcrcCaseInstitutions, jcrcIntakeReports, users } from '@/server/db/schema';
 import { requireCaseActor, uuidPattern } from './access';
 import { saveCase } from './actions';
+import { CaseOverview } from './case-overview';
 import { CaseSaveControls } from './case-save-controls';
 import { caseCategories } from './categories';
 import { Attachments } from './attachments';
@@ -48,10 +49,7 @@ export default async function Cases({searchParams}:{searchParams:Promise<Record<
     const institutions=record?await db.select().from(jcrcInstitutions).orderBy(jcrcInstitutions.name):[];
     const linkedPeople=record?await db.select().from(jcrcCaseIndividuals).where(eq(jcrcCaseIndividuals.caseId,record.id)):[];
     const linkedInstitutions=record?await db.select().from(jcrcCaseInstitutions).where(eq(jcrcCaseInstitutions.caseId,record.id)):[];
-    const history = record ? await db.select({activity:jcrcActivities,author:users.name}).from(jcrcActivityCases).innerJoin(jcrcActivities,eq(jcrcActivities.id,jcrcActivityCases.activityId)).leftJoin(users,eq(users.id,jcrcActivities.authorId)).where(eq(jcrcActivityCases.caseId,record.id)).orderBy(desc(jcrcActivities.occurredAt),desc(jcrcActivities.createdAt)) : [];
-    return <AppShell actor={actor} title={record ? 'Case record' : 'New case'} wide>
-      <Link href="/cases" className={btnQuiet}>Back to cases</Link>
-      <p className="my-4 text-sm text-rubric">Demonstration only. Use fictional information.</p>
+    const detailsForm = (
       <form action={saveCase} className={`${cardClass} grid gap-4`}>
         <input type="hidden" name="id" value={record?.id ?? ''}/>
         <label className={labelClass}>Case title<input className={inputClass} name="title" required maxLength={200} defaultValue={record?.title}/></label>
@@ -78,12 +76,22 @@ export default async function Cases({searchParams}:{searchParams:Promise<Record<
         </> : <p className="text-sm text-rubric">Save the case to add photos or documents.</p>}
         <CaseSaveControls editing={!!record} confirmation={confirmation} />
       </form>
+    );
+    return <AppShell actor={actor} title={record ? 'Case record' : 'New case'} wide>
+      <Link href="/cases" className={btnQuiet}>Back to cases</Link>
+      <p className="my-4 text-sm text-rubric">Demonstration only. Use fictional information.</p>
+      {record ? <>
+        <CaseOverview record={record} />
+        <details className="my-4" open={!!confirmation}>
+          <summary className={`${cardClass} cursor-pointer font-semibold`}>Edit case details</summary>
+          {detailsForm}
+        </details>
+      </> : detailsForm}
       {record && <Attachments key={record.id} kind="case" id={record.id} />}
       {record && <OriginalReports caseId={record.id} />}
       {record && <RecordTasks kind="case" id={record.id} />}{record && <section className="mt-6 grid gap-4" id="activity-history">
-        <h2 className="text-xl font-bold">Activity history</h2>
-        <form action={saveActivity} className={`${cardClass} grid gap-4`}>
-          <h3 className="font-bold">Log an activity for this case</h3>
+        <form id="case-log-activity" action={saveActivity} className={`${cardClass} grid scroll-mt-20 gap-4`}>
+          <h2 className="text-lg font-bold">Log activity</h2>
           <input type="hidden" name="cases" value={record.id}/>
           <input type="hidden" name="returnCase" value={record.id}/>
           <label className={labelClass}>Type<select name="kind" className={inputClass}>{[['call','Phone call'],['email','Email'],['meeting','Meeting'],['text','Text message'],['note','General note'],['other','Other']].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
@@ -92,7 +100,6 @@ export default async function Cases({searchParams}:{searchParams:Promise<Record<
           <p className="text-sm text-rubric">This activity will be linked to this case. Save any changes to the case above before logging an activity.</p>
           <button type="submit" className={btnPrimary}>Save activity</button>
         </form>
-        {history.length===0?<p>No activities recorded for this case yet.</p>:history.map(({activity:a,author})=><article key={a.id} className={cardClass}><p className="font-bold capitalize">{a.kind} · {a.occurredAt.toISOString().slice(0,10)}</p><p className="text-sm text-rubric">Recorded by {author??'Staff member'} · {a.createdAt.toISOString().slice(0,10)}</p><p className="whitespace-pre-wrap break-words">{a.body}</p></article>)}
       </section>}
     </AppShell>;
   }
@@ -109,7 +116,7 @@ export default async function Cases({searchParams}:{searchParams:Promise<Record<
       {earlierSubmission && <Link href="/cases?view=submissions" className={btnQuiet}>Earlier submissions</Link>}
     </nav>
     <form className="mb-5 flex flex-wrap gap-2"><label className="flex-1">Search cases<input name="q" className={inputClass} defaultValue={q}/></label><label>Status<select name="status" className={inputClass} defaultValue={status ?? ''}><option value="">All cases</option><option value="new">Unassigned</option><option value="active">Active</option><option value="closed">Closed</option></select></label><button className={`${btnQuiet} self-end`}>Filter</button></form>
-    <div className="grid gap-3">{rows.length===0?<p className={cardClass}>No cases found.</p>:rows.map(r=><article key={r.id} className={cardClass}><Link className="text-lg font-bold text-action underline" href={'/cases?id='+r.id}>{r.title}</Link><p className="text-sm text-rubric">{r.category ?? 'Uncategorized'} · <span className="capitalize">{r.status === 'new' ? 'Unassigned' : r.status}</span></p><p className="text-sm">Case lead: {staff.find(s=>s.id===r.leadUserId)?.name ?? (r.leadUserId?'Assigned staff member':'Unassigned')}</p></article>)}</div>
+    <div className="grid gap-3">{rows.length===0?<p className={cardClass}>No cases found.</p>:rows.map(r=><article key={r.id} className={cardClass}><Link className="text-lg font-bold text-action underline" href={'/cases?id='+r.id}>{r.title}</Link>{r.source === 'demo-example' && <span className="ml-2 text-xs text-rubric">Fictional sample</span>}<p className="text-sm text-rubric">{r.category ?? 'Uncategorized'} · <span className="capitalize">{r.status === 'new' ? 'Unassigned' : r.status}</span></p><p className="text-sm">Case lead: {staff.find(s=>s.id===r.leadUserId)?.name ?? (r.leadUserId?'Assigned staff member':'Unassigned')}</p></article>)}</div>
     {rows.length===200 && <p>Showing up to 200 cases. Use filters to narrow results.</p>}
   </AppShell>;
 }

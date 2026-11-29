@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Actor } from '@/server/access/policy';
 import type { Db } from '@/server/db/types';
-import { jcrcAttachments, jcrcCases, jcrcIntakeReports } from '@/server/db/schema';
+import { jcrcActivities, jcrcActivityCases, jcrcAttachments, jcrcCases, jcrcIntakeReports, jcrcTasks } from '@/server/db/schema';
 import { addActor, testDb } from './support/db';
 
 vi.mock('@/lib/demo', () => ({ isDemo: () => true }));
@@ -13,6 +14,8 @@ vi.mock('@/server/auth/session', () => ({ getViewer: async () => ({ kind: 'authe
 
 import { POST } from '@/app/api/case-attachments/route';
 import { GET } from '@/app/api/case-attachments/[id]/route';
+import { CaseOverview } from '@/app/cases/case-overview';
+import { endOfDueWeek } from '@/lib/casework/task-deadlines';
 import { saveCase } from '@/app/cases/actions';
 import { reviewReport } from '@/app/cases/intake-actions';
 
@@ -53,6 +56,36 @@ describe('JCRC attachments', () => {
       .values({ title: 'Example case', createdBy: actor.id }).returning();
     reportId = report.id;
     caseId = record.id;
+  });
+
+  it('shows the next open deadline and orders case timeline events together', async () => {
+    const [record] = await db.select().from(jcrcCases).where(eq(jcrcCases.id, caseId));
+    const [activity] = await db.insert(jcrcActivities).values({
+      authorId: actor.id, kind: 'call', body: 'Called school', occurredAt: new Date('2026-11-26T17:00:00Z'),
+    }).returning();
+    await db.insert(jcrcActivityCases).values({ caseId, activityId: activity.id });
+    await db.update(jcrcIntakeReports).set({ caseId, status: 'linked' }).where(eq(jcrcIntakeReports.id, reportId));
+    await db.insert(jcrcAttachments).values({
+      reportId, filename: 'Evidence.pdf', content: Buffer.from([1]), uploadedBy: actor.id,
+      createdAt: new Date('2026-11-27T17:00:00Z'),
+    });
+    const task = { caseId, assignedUserId: actor.id, createdBy: actor.id };
+    await db.insert(jcrcTasks).values([
+      { ...task, title: 'Completed outreach', dueDate: '2026-11-26', completedAt: new Date('2026-11-28T17:00:00Z'), completedBy: actor.id },
+      { ...task, title: 'Next call', dueDate: '2026-11-30' },
+      { ...task, title: 'Later meeting', dueDate: '2026-12-02' },
+    ]);
+
+    const markup = renderToStaticMarkup(await CaseOverview({ record }));
+    expect(markup).toContain('Next call');
+    expect(markup).not.toContain('Later meeting');
+    const timeline = markup.slice(markup.indexOf('id="case-timeline"'));
+    expect(timeline).toMatch(/Completed outreach.*Evidence\.pdf.*Called school/);
+  });
+
+  it('uses Sunday as the end of the Chicago due week', () => {
+    expect(endOfDueWeek('2026-12-28')).toBe('2027-01-03');
+    expect(endOfDueWeek('2027-01-03')).toBe('2027-01-03');
   });
 
   it('creates a case with a lead immediately or leaves it unassigned', async () => {

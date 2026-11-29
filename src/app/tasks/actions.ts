@@ -13,6 +13,7 @@ export async function createTask(form: FormData) {
  if(!staff) throw new Error('Invalid assignee');
  const link=(key:string)=>{const v=form.get(key); if(v===null||v==='') return null; if(typeof v!=='string'||!uuidPattern.test(v)) throw new Error('Invalid related record'); return v;};
  await db.insert(jcrcTasks).values({title:title.trim(),description:description.trim()||null,assignedUserId,createdBy:actor.id,priority,dueDate:dueDate||null,caseId:link('caseId'),individualId:link('individualId'),institutionId:link('institutionId')});
+ revalidatePath('/');
  revalidatePath('/tasks');
  revalidatePath('/cases');
  revalidatePath('/contacts');
@@ -21,6 +22,7 @@ export async function toggleTask(form:FormData){
  const actor=await requireCaseActor(); const id=form.get('id'), complete=form.get('complete');
  if(typeof id!=='string'||!uuidPattern.test(id)||!['yes','no'].includes(String(complete))) throw new Error('Invalid task');
  await getDb().update(jcrcTasks).set({completedAt:complete==='yes'?new Date():null,completedBy:complete==='yes'?actor.id:null,updatedAt:new Date()}).where(eq(jcrcTasks.id,id));
+ revalidatePath('/');
  revalidatePath('/tasks');
  revalidatePath('/cases');
  revalidatePath('/contacts');
