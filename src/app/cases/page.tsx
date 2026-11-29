@@ -1,3 +1,4 @@
+import { RecordTasks } from '../tasks/record-tasks';
 import Link from 'next/link';
 import { and, desc, eq, ilike, inArray, or } from 'drizzle-orm';
 import { notFound } from 'next/navigation';
@@ -47,7 +48,7 @@ export default async function Cases({searchParams}:{searchParams:Promise<Record<
         <label className={labelClass}>Resolution / closing notes<textarea className={`${inputClass} py-2`} name="resolution" rows={3} maxLength={20000} defaultValue={record?.resolution ?? ''}/></label>
         <button className={btnPrimary} type="submit">{record?'Save changes':'Create case'}</button>
       </form>
-      {record && <section className="mt-6 grid gap-4" id="activity-history">
+      {record && <RecordTasks kind="case" id={record.id} />}{record && <section className="mt-6 grid gap-4" id="activity-history">
         <h2 className="text-xl font-bold">Activity history</h2>
         <form action={saveActivity} className={`${cardClass} grid gap-4`}>
           <h3 className="font-bold">Log an activity for this case</h3>
