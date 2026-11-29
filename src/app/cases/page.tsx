@@ -8,6 +8,7 @@ import { getDb } from '@/server/db/client';
 import { jcrcActivities, jcrcActivityCases, jcrcCases, jcrcCollaborators, jcrcIndividuals, jcrcInstitutions, jcrcCaseIndividuals, jcrcCaseInstitutions, jcrcIntakeReports, users } from '@/server/db/schema';
 import { requireCaseActor, uuidPattern } from './access';
 import { saveCase } from './actions';
+import { caseCategories } from './categories';
 import { Attachments } from './attachments';
 import { IntakeQueue, IntakeReport, OriginalReports } from './intake';
 import { saveActivity } from '../activities/actions';
@@ -50,7 +51,14 @@ export default async function Cases({searchParams}:{searchParams:Promise<Record<
       <form action={saveCase} className={`${cardClass} grid gap-4`}>
         <input type="hidden" name="id" value={record?.id ?? ''}/>
         <label className={labelClass}>Case title<input className={inputClass} name="title" required maxLength={200} defaultValue={record?.title}/></label>
-        <label className={labelClass}>Category<input className={inputClass} name="category" maxLength={100} defaultValue={record?.category ?? ''}/></label>
+        <label className={labelClass}>Category
+          <select className={inputClass} name="category" defaultValue={record?.category ?? ''}>
+            <option value="">Uncategorized</option>
+            {record?.category && !caseCategories.includes(record.category) &&
+              <option value={record.category}>{record.category} (existing category)</option>}
+            {caseCategories.map(category => <option key={category} value={category}>{category}</option>)}
+          </select>
+        </label>
         <label className={labelClass}>Incident date<input className={inputClass} type="date" name="incidentDate" defaultValue={record?.incidentDate ?? ''}/></label>
         <label className={labelClass}>Location<input className={inputClass} name="location" maxLength={300} defaultValue={record?.location ?? ''}/></label>
         <label className={labelClass}>Description<textarea className={`${inputClass} py-2`} rows={5} name="description" maxLength={20000} defaultValue={record?.description ?? ''}/></label>

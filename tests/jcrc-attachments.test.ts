@@ -67,6 +67,24 @@ describe('JCRC attachments', () => {
     }
   });
 
+  it('accepts public-form categories and preserves previously saved categories', async () => {
+    await db.update(jcrcCases).set({ category: 'Legacy category' }).where(eq(jcrcCases.id, caseId));
+    const form = new FormData();
+    form.set('id', caseId);
+    form.set('title', 'Updated case');
+    form.set('status', 'open');
+    form.set('category', 'Legacy category');
+    await expect(saveCase(form)).rejects.toThrow(/NEXT_REDIRECT/);
+
+    form.set('category', 'Unlisted category');
+    await expect(saveCase(form)).rejects.toThrow('Invalid case category');
+
+    form.set('category', 'Property Damage or Vandalism');
+    await expect(saveCase(form)).rejects.toThrow(/NEXT_REDIRECT/);
+    const [updated] = await db.select().from(jcrcCases).where(eq(jcrcCases.id, caseId));
+    expect(updated.category).toBe('Property Damage or Vandalism');
+  });
+
   it('moves unlinked submissions into Cases without losing their original evidence', async () => {
     expect((await upload('report', reportId, new File([photo], 'original.jpg'))).status).toBe(201);
     const migration = sql.raw(readFileSync('src/server/db/migrations/0026_jcrc_unify_case_intake.sql', 'utf8'));
