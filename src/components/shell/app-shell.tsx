@@ -37,7 +37,7 @@ export function navItems(actor: Actor): NavItem[] {
           { href: "/find", label: "People (legacy)" },
         ]
       : []),
-    ...(isDemo() && isClergyLevel(actor) ? [{ href: "/cases", label: "Cases" }, { href: "/activities", label: "Activities" }, { href: "/contacts?kind=individual", label: "Individuals" }, { href: "/contacts?kind=institution", label: "Institutions" }] : []),
+    ...(isDemo() && isClergyLevel(actor) ? [{ href: "/cases", label: "Cases" }, { href: "/activities", label: "Activities" }, { href: "/tasks", label: "Tasks" }, { href: "/contacts?kind=individual", label: "Individuals" }, { href: "/contacts?kind=institution", label: "Institutions" }] : []),
     { href: "/care", label: "Care records (legacy)" },
     ...(canSeeTeamView(actor) ? [{ href: "/team", label: "Team" }] : []),
     ...more,
