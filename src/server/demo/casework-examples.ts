@@ -1,5 +1,5 @@
 import "server-only";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { demoEmail, isDemo } from "@/lib/demo";
 import {
   jcrcActivities, jcrcActivityCases, jcrcAttachments, jcrcCases, jcrcTasks, users,
@@ -12,11 +12,32 @@ const unassignedId = "087718d7-7bd7-499d-8214-867ea25b13a1";
 const activeId = "087718d7-7bd7-499d-8214-867ea25b13a2";
 const closedId = "087718d7-7bd7-499d-8214-867ea25b13a3";
 
-/** Add the fictional casework examples once without updating or resetting any records. */
+const sampleCategories = {
+  [activeId]: { previous: "Flyering", current: "Flyers, graffiti, or symbols" },
+  [unassignedId]: { previous: "Cyber/Social Media Threat", current: "Threat or physical incident" },
+  [closedId]: { previous: "Property Damage or Vandalism", current: "Flyers, graffiti, or symbols" },
+} as const;
+
+/** Seed fictional examples and align their original categories with the demo dropdown. */
 export async function ensureDemoCaseworkExamples(db: Db, now = new Date()): Promise<void> {
   if (!isDemo()) return;
-  const [existing] = await db.select({ id: jcrcCases.id }).from(jcrcCases).where(eq(jcrcCases.id, activeId));
-  if (existing) return;
+  const existing = await db.select({ id: jcrcCases.id, category: jcrcCases.category, source: jcrcCases.source })
+    .from(jcrcCases).where(inArray(jcrcCases.id, Object.keys(sampleCategories)));
+  if (existing.some(record => record.id === activeId)) {
+    const outdated = Object.entries(sampleCategories).filter(([id, { previous }]) =>
+      existing.some(record => record.id === id && record.category === previous && record.source === "demo-example")
+    );
+    if (outdated.length) {
+      await assertDemoDatabase(db);
+      await db.transaction(async tx => {
+        for (const [id, { previous, current }] of outdated) {
+          await tx.update(jcrcCases).set({ category: current, updatedAt: jcrcCases.updatedAt })
+            .where(and(eq(jcrcCases.id, id), eq(jcrcCases.source, "demo-example"), eq(jcrcCases.category, previous)));
+        }
+      });
+    }
+    return;
+  }
   await assertDemoDatabase(db);
 
   const today = chicagoToday(now);
@@ -33,7 +54,7 @@ export async function ensureDemoCaseworkExamples(db: Db, now = new Date()): Prom
     // The active case claims the seed inside the same transaction as its related rows.
     // Concurrent visits wait on the primary key and skip the seed after the first commit.
     const [active] = await tx.insert(jcrcCases).values({
-      id: activeId, title: "Flyers near Maple Crossing School", category: "Flyers, graffiti, or symbols",
+      id: activeId, title: "Flyers near Maple Crossing School", category: sampleCategories[activeId].current,
       description: "A parent reported antisemitic flyers near a fictional school. Staff are coordinating a follow-up with the district.",
       status: "active", source: "demo-example", leadUserId: educator, createdBy: administrator,
       incidentDate: date(-4), reportDate: date(-3), createdAt: at(-3),
@@ -42,12 +63,12 @@ export async function ensureDemoCaseworkExamples(db: Db, now = new Date()): Prom
 
     await tx.insert(jcrcCases).values([
       {
-        id: unassignedId, title: "Online message reported by a community center", category: "Threat or physical incident",
+        id: unassignedId, title: "Online message reported by a community center", category: sampleCategories[unassignedId].current,
         description: "A staff member at a fictional community center reported a threatening online message and requested a follow-up.",
         status: "new", source: "demo-example", createdBy: administrator, incidentDate: date(-1), reportDate: date(-1), createdAt: at(-1),
       },
       {
-        id: closedId, title: "Graffiti at Willow Bend Library", category: "Flyers, graffiti, or symbols",
+        id: closedId, title: "Graffiti at Willow Bend Library", category: sampleCategories[closedId].current,
         description: "A librarian at a fictional library reported antisemitic graffiti on an outdoor sign.",
         status: "closed", source: "demo-example", leadUserId: educator, createdBy: administrator,
         incidentDate: date(-10), reportDate: date(-10), createdAt: at(-10), closedAt: at(-4),

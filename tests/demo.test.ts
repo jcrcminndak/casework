@@ -166,6 +166,29 @@ describe("the starting story", () => {
     expect(await db.select().from(jcrcTasks)).toHaveLength(4);
   });
 
+  it("updates earlier sample categories without changing staff-created cases or other sample details", async () => {
+    await ensureDemoInitialized(db, NOW);
+    await ensureDemoCaseworkExamples(db, NOW);
+    const actor = await persona("rabbi");
+    const [staffCase] = await db.insert(jcrcCases).values({
+      title: "Staff-created fictional case", category: "Flyering", createdBy: actor.id,
+    }).returning();
+    await db.update(jcrcCases).set({ title: "Edited sample title", category: "Flyering" })
+      .where(eq(jcrcCases.status, "active"));
+    await db.update(jcrcCases).set({ category: "Property Damage or Vandalism" }).where(eq(jcrcCases.status, "closed"));
+    const [unassigned] = await db.select().from(jcrcCases).where(eq(jcrcCases.title, "Online message reported by a community center"));
+    await db.update(jcrcCases).set({ category: "Cyber/Social Media Threat" }).where(eq(jcrcCases.id, unassigned.id));
+
+    await ensureDemoCaseworkExamples(db, NOW);
+    const records = await db.select().from(jcrcCases);
+    expect(records.find(record => record.id === staffCase.id)?.category).toBe("Flyering");
+    expect(records.find(record => record.status === "active")).toMatchObject({
+      title: "Edited sample title", category: "Flyers, graffiti, or symbols",
+    });
+    expect(records.find(record => record.status === "closed")?.category).toBe("Flyers, graffiti, or symbols");
+    expect(records.find(record => record.id === unassigned.id)?.category).toBe("Threat or physical incident");
+  });
+
   it("preserves cases, tasks, and attachments across days", async () => {
     await ensureDemoInitialized(db, NOW);
     const actor = await persona("rabbi");
