@@ -105,24 +105,39 @@ export default async function Cases({searchParams}:{searchParams:Promise<Record<
   }
   const q = typeof p.q === 'string' ? p.q.trim().slice(0,200) : '';
   const status = p.status === 'new' || p.status === 'active' || p.status === 'closed' ? p.status : undefined;
-  const allCasesSelected = !status && !q;
-  const unassignedSelected = status === 'new' && !q;
+  const views = [
+    { label: 'All cases', status: undefined },
+    { label: 'Active cases', status: 'active' },
+    { label: 'Unassigned', status: 'new' },
+    { label: 'Closed', status: 'closed' },
+  ];
   const [earlierSubmission] = await db.select({ id: jcrcIntakeReports.id }).from(jcrcIntakeReports)
     .where(inArray(jcrcIntakeReports.status, ['new', 'under_review', 'archived'])).limit(1);
   const rows = await db.select().from(jcrcCases).where(and(status ? eq(jcrcCases.status,status) : undefined,q ? or(ilike(jcrcCases.title,`%${q}%`),ilike(jcrcCases.category,`%${q}%`)) : undefined)).orderBy(desc(jcrcCases.updatedAt)).limit(200);
   return <AppShell actor={actor} title="Cases" wide>
     <p className="mb-4 text-sm text-rubric">Demonstration only. Use fictional information.</p>
-    <nav aria-label="Cases" className="mb-4 flex flex-wrap gap-2">
+    <div className="mb-4 flex flex-wrap gap-2">
       <Link href="/cases?id=new" className={btnPrimary}>+ New case</Link>
-      <Link href="/cases" aria-current={allCasesSelected ? 'page' : undefined} className={allCasesSelected ? btnSelected : btnQuiet}>
-        All cases
-      </Link>
-      <Link href="/cases?status=new" aria-current={unassignedSelected ? 'page' : undefined} className={unassignedSelected ? btnSelected : btnQuiet}>
-        Unassigned
-      </Link>
       {earlierSubmission && <Link href="/cases?view=submissions" className={btnQuiet}>Earlier submissions</Link>}
+    </div>
+    <nav aria-label="Case views" className="mb-4 flex flex-wrap gap-2">
+      {views.map(view => {
+        const selected = status === view.status;
+        return <Link
+          key={view.label}
+          href={view.status ? `/cases?status=${view.status}` : '/cases'}
+          aria-current={selected ? 'page' : undefined}
+          className={selected ? btnSelected : btnQuiet}
+        >{view.label}</Link>;
+      })}
     </nav>
-    <form className="mb-5 flex flex-wrap gap-2"><label className="flex-1">Search cases<input name="q" className={inputClass} defaultValue={q}/></label><label>Status<select name="status" className={inputClass} defaultValue={status ?? ''}><option value="">All cases</option><option value="new">Unassigned</option><option value="active">Active</option><option value="closed">Closed</option></select></label><button className={`${btnQuiet} self-end`}>Filter</button></form>
+    <form className="mb-5 flex flex-wrap gap-2">
+      {status && <input type="hidden" name="status" value={status} />}
+      <label className="flex-1">Search cases
+        <input name="q" className={inputClass} defaultValue={q} />
+      </label>
+      <button className={`${btnQuiet} self-end`}>Search</button>
+    </form>
     <div className="grid gap-3">{rows.length===0?<p className={cardClass}>No cases found.</p>:rows.map(r=><article key={r.id} className={cardClass}><Link className="text-lg font-bold text-action underline" href={'/cases?id='+r.id}>{r.title}</Link>{r.source === 'demo-example' && <span className="ml-2 text-xs text-rubric">Fictional sample</span>}<p className="text-sm text-rubric">{r.category ?? 'Uncategorized'} · <span className="capitalize">{r.status === 'new' ? 'Unassigned' : r.status}</span></p><p className="text-sm">Case lead: {staff.find(s=>s.id===r.leadUserId)?.name ?? (r.leadUserId?'Assigned staff member':'Unassigned')}</p></article>)}</div>
     {rows.length===200 && <p>Showing up to 200 cases. Use filters to narrow results.</p>}
   </AppShell>;
