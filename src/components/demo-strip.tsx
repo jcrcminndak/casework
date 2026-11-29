@@ -19,10 +19,10 @@ export function DemoStrip({ who }: { who: string }) {
     <aside aria-label="Demo" className="print:hidden border-b border-rule bg-tint px-4 py-2 text-sm text-ink lg:px-8">
       <p className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-3 gap-y-1">
         <span>
-          <strong className="font-semibold">Demo.</strong> Everyone here is invented. You are {who}.
+          <strong className="font-semibold">Demonstration environment.</strong> Fictional data only. Signed in as {who}.
         </span>
         <Link href="/demo" className="inline-flex min-h-11 items-center font-medium text-action underline underline-offset-4 hover:text-action-strong">
-          Switch role
+          Switch demo profile
         </Link>
       </p>
     </aside>

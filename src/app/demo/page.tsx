@@ -187,20 +187,16 @@ export default async function DemoPage({
                   >
                     <div>
                       <p className="text-lg font-semibold text-ink">
-                        {i === 0
-                          ? "Demo Staff Member 1"
-                          : "Demo Staff Member 2"}
+                        {p.name}
                       </p>
 
                       <p className="mt-1 text-sm text-rubric">
-                        Education Team — test profile
+                        {p.title} — fictional profile
                       </p>
                     </div>
 
                     <p className="text-sm leading-relaxed text-ink">
-                      {i === 0
-                        ? "Explore the existing application using the primary demonstration account."
-                        : "Explore the application from a second staff perspective."}
+                      {p.blurb}
                     </p>
 
                     <form
@@ -217,7 +213,7 @@ export default async function DemoPage({
                         type="submit"
                         className={`${i === 0 ? btnPrimary : btnQuiet} w-full`}
                       >
-                        Enter as Staff Member {i + 1}
+                        Enter as {p.name}
                       </button>
                     </form>
                   </li>

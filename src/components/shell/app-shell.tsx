@@ -7,7 +7,7 @@ import { isClergyLevel, type Actor } from "@/server/access/policy";
 import { BottomBar } from "./bottom-bar";
 import { NavDrawer, SideNav, type NavItem } from "./nav-drawer";
 
-const ROLE_LABEL: Record<Actor["role"], string> = { owner: "Administrator", clergy: "Caseworker", caregiver: "Team member", staff: "Staff", lead: "Team lead", senior_staff: "Senior staff" };
+const ROLE_LABEL: Record<Actor["role"], string> = { owner: "Administrator", clergy: "Educator", caregiver: "Team member", staff: "Staff", lead: "Team lead", senior_staff: "Senior staff" };
 
 export function navItems(actor: Actor): NavItem[] {
   if (!isDemo() || !isClergyLevel(actor)) return [];
