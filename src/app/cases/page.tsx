@@ -8,6 +8,7 @@ import { getDb } from '@/server/db/client';
 import { jcrcActivities, jcrcActivityCases, jcrcCases, jcrcCollaborators, jcrcIndividuals, jcrcInstitutions, jcrcCaseIndividuals, jcrcCaseInstitutions, jcrcIntakeReports, users } from '@/server/db/schema';
 import { requireCaseActor, uuidPattern } from './access';
 import { saveCase } from './actions';
+import { CaseSaveControls } from './case-save-controls';
 import { caseCategories } from './categories';
 import { Attachments } from './attachments';
 import { IntakeQueue, IntakeReport, OriginalReports } from './intake';
@@ -39,6 +40,9 @@ export default async function Cases({searchParams}:{searchParams:Promise<Record<
     if (id !== 'new' && !uuidPattern.test(id)) notFound();
     const [record] = id === 'new' ? [] : await db.select().from(jcrcCases).where(eq(jcrcCases.id,id));
     if (id !== 'new' && !record) notFound();
+    const confirmation = record && p.saved === 'created' ? 'Case created.'
+      : record && p.saved === 'updated' ? 'Changes saved.'
+      : undefined;
     const collaborators = record ? await db.select().from(jcrcCollaborators).where(eq(jcrcCollaborators.caseId,record.id)) : [];
     const people=record?await db.select().from(jcrcIndividuals).orderBy(jcrcIndividuals.name):[];
     const institutions=record?await db.select().from(jcrcInstitutions).orderBy(jcrcInstitutions.name):[];
@@ -72,7 +76,7 @@ export default async function Cases({searchParams}:{searchParams:Promise<Record<
         <fieldset><legend className={labelClass}>Related institutions</legend><Link className="underline text-sm" href="/contacts?kind=institution&id=new" target="_blank">Create institution (opens new tab)</Link>{institutions.map(p=><label key={p.id} className="flex gap-2 py-2"><input type="checkbox" name="institutions" value={p.id} defaultChecked={linkedInstitutions.some(l=>l.institutionId===p.id)}/>{p.name}</label>)}</fieldset>
         <label className={labelClass}>Resolution / closing notes<textarea className={`${inputClass} py-2`} name="resolution" rows={3} maxLength={20000} defaultValue={record?.resolution ?? ''}/></label>
         </> : <p className="text-sm text-rubric">Save the case to add photos or documents.</p>}
-        <button className={btnPrimary} type="submit">{record?'Save changes':'Create case'}</button>
+        <CaseSaveControls editing={!!record} confirmation={confirmation} />
       </form>
       {record && <Attachments key={record.id} kind="case" id={record.id} />}
       {record && <OriginalReports caseId={record.id} />}

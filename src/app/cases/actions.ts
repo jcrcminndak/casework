@@ -56,5 +56,5 @@ export async function saveCase(form: FormData) {
   revalidatePath('/');
   revalidatePath('/cases');
   revalidatePath('/contacts');
-  redirect('/cases?id='+saved);
+  redirect(`/cases?id=${saved}&saved=${id ? 'updated' : 'created'}#case-save-status`);
 }

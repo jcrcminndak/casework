@@ -61,7 +61,7 @@ describe('JCRC attachments', () => {
       const title = lead ? 'Assigned at creation' : 'No lead yet';
       form.set('title', title);
       form.set('lead', lead);
-      await expect(saveCase(form)).rejects.toThrow(/NEXT_REDIRECT/);
+      await expect(saveCase(form)).rejects.toMatchObject({ digest: expect.stringContaining('saved=created#case-save-status') });
       const [saved] = await db.select().from(jcrcCases).where(eq(jcrcCases.title, title));
       expect(saved).toMatchObject({ status: lead ? 'active' : 'new', leadUserId: lead || null });
     }
@@ -74,13 +74,13 @@ describe('JCRC attachments', () => {
     form.set('title', 'Updated case');
     form.set('status', 'open');
     form.set('category', 'Legacy category');
-    await expect(saveCase(form)).rejects.toThrow(/NEXT_REDIRECT/);
+    await expect(saveCase(form)).rejects.toMatchObject({ digest: expect.stringContaining('saved=updated#case-save-status') });
 
     form.set('category', 'Unlisted category');
     await expect(saveCase(form)).rejects.toThrow('Invalid case category');
 
     form.set('category', 'Property Damage or Vandalism');
-    await expect(saveCase(form)).rejects.toThrow(/NEXT_REDIRECT/);
+    await expect(saveCase(form)).rejects.toMatchObject({ digest: expect.stringContaining('saved=updated#case-save-status') });
     const [updated] = await db.select().from(jcrcCases).where(eq(jcrcCases.id, caseId));
     expect(updated.category).toBe('Property Damage or Vandalism');
   });
