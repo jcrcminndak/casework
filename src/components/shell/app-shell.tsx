@@ -13,7 +13,6 @@ export function navItems(actor: Actor): NavItem[] {
   if (!isDemo() || !isClergyLevel(actor)) return [];
   return [
     { href: "/", label: "Dashboard" },
-    { href: "/jcrc-inbox", label: "Inbox" },
     { href: "/cases", label: "Cases" },
     { href: "/contacts?kind=individual", label: "Individuals" },
     { href: "/contacts?kind=institution", label: "Institutions" },

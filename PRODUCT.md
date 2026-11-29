@@ -48,7 +48,7 @@ A central landing page that helps staff understand what needs their attention.
 - Overdue tasks.
 - Recent case activity.
 
-### 2. Intake and Inbox
+### 2. Incident Intake in Cases
 
 Incidents and requests for support arrive through multiple channels:
 
@@ -63,11 +63,11 @@ Staff can quickly capture a report without needing to complete every field immed
 
 Incoming reports can be reviewed, assigned, connected to an existing case, converted into a new case, or closed without further action.
 
-Staff can also initiate cases directly without going through the shared inbox.
+The Cases section includes the intake queue. Staff can also initiate cases directly.
 
 The goal is to integrate JCRC's existing website reporting form directly into the intake system, eliminating the need to manually forward reports to the entire Education Team.
 
-Original reports should be preserved in accordance with JCRC's data retention policy.
+Original reports should be preserved in accordance with JCRC's data retention policy. Linked reports and their evidence remain accessible from the case.
 
 ### 3. Triage and Case Assignment
 
@@ -106,7 +106,7 @@ Each case should support:
 - Status.
 - Case notes and activity history.
 - Follow-up tasks.
-- Supporting documentation.
+- Supporting photos and documents.
 - Resolution and outcomes.
 
 Multiple reports may relate to a single case. Multiple cases may relate to the same individual or institution.
@@ -339,7 +339,6 @@ The application should reduce administrative burden rather than create additiona
 The application should include the following primary sections:
 
 - Dashboard
-- Inbox
 - Cases
 - People
 - Institutions
@@ -354,7 +353,7 @@ Administrative settings and staff management should be accessible to authorized 
 
 - JCRC branding and navigation.
 - Dashboard.
-- Incident intake and inbox.
+- Incident intake and review in Cases.
 - Triage and case assignment.
 - Case management.
 - Individual and institutional records.

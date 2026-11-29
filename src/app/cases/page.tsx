@@ -8,12 +8,29 @@ import { getDb } from '@/server/db/client';
 import { jcrcActivities, jcrcActivityCases, jcrcCases, jcrcCollaborators, jcrcIndividuals, jcrcInstitutions, jcrcCaseIndividuals, jcrcCaseInstitutions, users } from '@/server/db/schema';
 import { requireCaseActor, uuidPattern } from './access';
 import { saveCase } from './actions';
+import { Attachments } from './attachments';
+import { IntakeQueue, IntakeReport, OriginalReports } from './intake';
 import { saveActivity } from '../activities/actions';
 export const dynamic = 'force-dynamic';
 export const metadata = {title:'Cases · JCRC Casework'};
 export default async function Cases({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}) {
   const actor = await requireCaseActor();
   const p = await searchParams;
+  if (typeof p.report === 'string') {
+    return <AppShell actor={actor} title={p.report === 'new' ? 'Record an incident' : 'Incident report'} wide>
+      <p className="mb-4 text-sm text-rubric">Demonstration only. Use fictional information.</p>
+      <IntakeReport id={p.report} />
+    </AppShell>;
+  }
+  if (p.view === 'intake') {
+    return <AppShell actor={actor} title="Cases" wide>
+      <nav aria-label="Cases" className="mb-4 flex flex-wrap gap-2">
+        <Link href="/cases" className={btnQuiet}>All cases</Link>
+        <Link href="/cases?report=new" className={btnPrimary}>+ Record a report</Link>
+      </nav>
+      <IntakeQueue resolved={p.resolved === '1'} />
+    </AppShell>;
+  }
   const db = getDb();
   const id = typeof p.id === 'string' ? p.id : '';
   const editing = id === 'new' || !!id;
@@ -48,6 +65,8 @@ export default async function Cases({searchParams}:{searchParams:Promise<Record<
         <label className={labelClass}>Resolution / closing notes<textarea className={`${inputClass} py-2`} name="resolution" rows={3} maxLength={20000} defaultValue={record?.resolution ?? ''}/></label>
         <button className={btnPrimary} type="submit">{record?'Save changes':'Create case'}</button>
       </form>
+      {record && <Attachments key={record.id} kind="case" id={record.id} />}
+      {record && <OriginalReports caseId={record.id} />}
       {record && <RecordTasks kind="case" id={record.id} />}{record && <section className="mt-6 grid gap-4" id="activity-history">
         <h2 className="text-xl font-bold">Activity history</h2>
         <form action={saveActivity} className={`${cardClass} grid gap-4`}>
@@ -69,7 +88,11 @@ export default async function Cases({searchParams}:{searchParams:Promise<Record<
   const rows = await db.select().from(jcrcCases).where(and(status ? eq(jcrcCases.status,status) : undefined,q ? or(ilike(jcrcCases.title,`%${q}%`),ilike(jcrcCases.category,`%${q}%`)) : undefined)).orderBy(desc(jcrcCases.updatedAt)).limit(200);
   return <AppShell actor={actor} title="Cases" wide>
     <p className="mb-4 text-sm text-rubric">Demonstration only. Use fictional information. Demo records may be reset automatically.</p>
-    <div className="mb-4 flex justify-end"><Link href="/cases?id=new" className={btnPrimary}>+ New case</Link></div>
+    <nav aria-label="Cases" className="mb-4 flex flex-wrap gap-2">
+      <Link href="/cases?view=intake" className={btnQuiet}>Incident intake</Link>
+      <Link href="/cases?report=new" className={btnQuiet}>+ Record a report</Link>
+      <Link href="/cases?id=new" className={btnPrimary}>+ New case</Link>
+    </nav>
     <form className="mb-5 flex flex-wrap gap-2"><label className="flex-1">Search cases<input name="q" className={inputClass} defaultValue={q}/></label><label>Status<select name="status" className={inputClass} defaultValue={status ?? ''}><option value="">All cases</option><option value="new">New</option><option value="active">Active</option><option value="closed">Closed</option></select></label><button className={`${btnQuiet} self-end`}>Filter</button></form>
     <div className="grid gap-3">{rows.length===0?<p className={cardClass}>No cases found.</p>:rows.map(r=><article key={r.id} className={cardClass}><Link className="text-lg font-bold text-action underline" href={'/cases?id='+r.id}>{r.title}</Link><p className="text-sm text-rubric">{r.category ?? 'Uncategorized'} · <span className="capitalize">{r.status}</span></p><p className="text-sm">Case lead: {staff.find(s=>s.id===r.leadUserId)?.name ?? (r.leadUserId?'Assigned staff member':'Unassigned')}</p></article>)}</div>
     {rows.length===200 && <p>Showing up to 200 cases. Use filters to narrow results.</p>}
