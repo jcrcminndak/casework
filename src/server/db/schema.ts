@@ -2,7 +2,7 @@
 // household Account Id (or an outside_people row) with the name cached; nothing here is written back to
 // Salesforce. Who may see what is decided in src/server/access/policy.ts.
 import { sql } from "drizzle-orm";
-import { boolean, check, date, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, customType, date, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 export const userRole = pgEnum("user_role", ["owner", "clergy", "caregiver", "staff", "lead", "senior_staff"]);
 export const careCategory = pgEnum("care_category", ["illness", "bereavement", "birth", "other", "ongoing", "caregiver", "life_change", "mental_health", "simcha"]);
@@ -1299,4 +1299,23 @@ export const jcrcIntakeReports = pgTable('jcrc_intake_reports', {
   check('jcrc_intake_status', sql`${t.status} in ('new', 'under_review', 'converted', 'linked', 'archived')`),
   check('jcrc_intake_case_link', sql`(${t.status} in ('converted', 'linked')) = (${t.caseId} is not null)`),
   index('jcrc_intake_status_idx').on(t.status), index('jcrc_intake_case_idx').on(t.caseId), index('jcrc_intake_created_idx').on(t.createdAt),
+]);
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
+
+export const jcrcAttachments = pgTable('jcrc_attachments', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  caseId: uuid('case_id').references(() => jcrcCases.id),
+  reportId: uuid('report_id').references(() => jcrcIntakeReports.id),
+  filename: text('filename').notNull(),
+  previewType: text('preview_type'),
+  description: text('description'),
+  content: bytea('content').notNull(),
+  uploadedBy: uuid('uploaded_by').notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, t => [
+  check('jcrc_attachment_parent', sql`num_nonnulls(${t.caseId}, ${t.reportId}) = 1`),
+  check('jcrc_attachment_size', sql`octet_length(${t.content}) between 1 and 4194304`),
+  index('jcrc_attachment_case_idx').on(t.caseId),
+  index('jcrc_attachment_report_idx').on(t.reportId),
 ]);

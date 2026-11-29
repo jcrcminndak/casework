@@ -7,11 +7,12 @@ import { listCareItems, listCareItemStubs } from "@/server/care/care-items";
 import { listFollowUps } from "@/server/care/follow-ups";
 import { getPersonPage } from "@/server/care/person-page";
 import { listInbox } from "@/server/care/proposals";
-import { careItems, users } from "@/server/db/schema";
+import { jcrcAttachments, jcrcCases, jcrcTasks, users } from "@/server/db/schema";
 import type { Db } from "@/server/db/types";
 import { accountId, contactId, CONTACTS, HOUSEHOLDS } from "@/server/demo/congregation";
+import { ensureDemoCaseworkExamples } from "@/server/demo/casework-examples";
 import { demoAccessCode, demoCodeMatches, demoGateOpen, demoGateToken } from "@/server/demo/gate";
-import { assertDemoDatabase, ensureDemoFresh, NotADemoDatabase, resetDemo } from "@/server/demo/reset";
+import { assertDemoDatabase, ensureDemoCaseworkStaff, ensureDemoInitialized, NotADemoDatabase, resetDemo } from "@/server/demo/reset";
 import { demoSalesforce } from "@/server/demo/salesforce";
 import { emailStatus } from "@/server/email/config";
 import { aiSortingEnabled } from "@/server/care/ai-config";
@@ -93,6 +94,18 @@ describe("the invented congregation answers the app's own Salesforce queries", (
 });
 
 describe("the starting story", () => {
+  it("adds fictional staff to an existing demo without resetting cases", async () => {
+    const original = await addActor(db, demoEmail("rabbi"), "owner");
+    const [record] = await db.insert(jcrcCases).values({ title: "Fictional case", createdBy: original.id }).returning();
+    await Promise.all([ensureDemoCaseworkStaff(db), ensureDemoCaseworkStaff(db)]);
+
+    for (const key of ["jordan", "maya", "priya"] as const) {
+      expect(await persona(key)).toMatchObject({ role: "clergy" });
+    }
+    expect(await persona("rabbi")).toMatchObject({ id: original.id, name: "Rachel Miller" });
+    expect(await db.select({ id: jcrcCases.id }).from(jcrcCases)).toEqual([{ id: record.id }]);
+  });
+
   it("writes every scene, and each role then sees its own share", async () => {
     const done = await resetDemo(db, NOW);
     expect(done).toEqual({ reset: true, failed: [] });
@@ -105,7 +118,7 @@ describe("the starting story", () => {
     const mine = (await listCareItems(db, rabbi)).map((i) => i.displayName).sort();
     expect(mine).toEqual(["Aaron Goldberg", "Bella Mendel", "Deborah Abrams", "Gloria Abrams", "Harold Rosen", "Ruth Friedman", "Sara Cohen", "Sylvia Blum"]);
     expect((await listCareItems(db, rabbi2)).map((i) => i.displayName)).not.toContain("Aaron Goldberg");
-    expect(await listCareItemStubs(db, rabbi2)).toMatchObject([{ displayName: "Aaron Goldberg", ownerName: "Rabbi Miriam Adler" }]);
+    expect(await listCareItemStubs(db, rabbi2)).toMatchObject([{ displayName: "Aaron Goldberg", ownerName: rabbi.name }]);
 
     // Something is due today and something is overdue.
     const due = await listFollowUps(db, rabbi, {});
@@ -132,17 +145,66 @@ describe("the starting story", () => {
     expect(await listCareItems(db, lead)).toEqual([]);
   });
 
-  it("is written once a day, and again only when the day changes", async () => {
-    await ensureDemoFresh(db, NOW);
-    const [first] = await db.select({ id: users.id }).from(users).where(eq(users.email, demoEmail("rabbi")));
-    await ensureDemoFresh(db, new Date(NOW.getTime() + 3_600_000));
-    expect((await db.select({ id: users.id }).from(users).where(eq(users.email, demoEmail("rabbi"))))[0].id).toBe(first.id);
-    // A visitor's addition is gone the next morning.
-    const rabbi = await persona("rabbi");
-    await db.update(careItems).set({ summary: "typed by a visitor" }).where(eq(careItems.ownerUserId, rabbi.id));
-    await ensureDemoFresh(db, new Date(NOW.getTime() + 24 * 3_600_000));
-    expect((await db.select().from(careItems)).some((i) => i.summary === "typed by a visitor")).toBe(false);
-    expect((await db.select({ id: users.id }).from(users).where(eq(users.email, demoEmail("rabbi"))))[0].id).not.toBe(first.id);
+  it("adds one set of sample cases without overwriting existing work", async () => {
+    await ensureDemoInitialized(db, NOW);
+    const actor = await persona("rabbi");
+    const [existing] = await db.insert(jcrcCases).values({ title: "My fictional case", createdBy: actor.id }).returning();
+
+    await Promise.all([ensureDemoCaseworkExamples(db, NOW), ensureDemoCaseworkExamples(db, NOW)]);
+    const cases = await db.select().from(jcrcCases);
+    expect(cases).toHaveLength(4);
+    expect(cases.find(record => record.id === existing.id)?.title).toBe("My fictional case");
+    expect(cases.filter(record => record.source === "demo-example").map(record => record.status).sort())
+      .toEqual(["active", "closed", "new"]);
+    const active = cases.find(record => record.source === "demo-example" && record.status === "active")!;
+    await db.update(jcrcCases).set({ title: "Edited sample" }).where(eq(jcrcCases.id, active.id));
+    await ensureDemoCaseworkExamples(db, new Date(NOW.getTime() + 86_400_000));
+
+    expect(await db.select().from(jcrcCases).where(eq(jcrcCases.id, active.id)))
+      .toMatchObject([{ title: "Edited sample" }]);
+    expect(await db.select().from(jcrcAttachments)).toMatchObject([{ caseId: active.id }]);
+    expect(await db.select().from(jcrcTasks)).toHaveLength(4);
+  });
+
+  it("updates earlier sample categories without changing staff-created cases or other sample details", async () => {
+    await ensureDemoInitialized(db, NOW);
+    await ensureDemoCaseworkExamples(db, NOW);
+    const actor = await persona("rabbi");
+    const [staffCase] = await db.insert(jcrcCases).values({
+      title: "Staff-created fictional case", category: "Flyering", createdBy: actor.id,
+    }).returning();
+    await db.update(jcrcCases).set({ title: "Edited sample title", category: "Flyering" })
+      .where(eq(jcrcCases.status, "active"));
+    await db.update(jcrcCases).set({ category: "Property Damage or Vandalism" }).where(eq(jcrcCases.status, "closed"));
+    const [unassigned] = await db.select().from(jcrcCases).where(eq(jcrcCases.title, "Online message reported by a community center"));
+    await db.update(jcrcCases).set({ category: "Cyber/Social Media Threat" }).where(eq(jcrcCases.id, unassigned.id));
+
+    await ensureDemoCaseworkExamples(db, NOW);
+    const records = await db.select().from(jcrcCases);
+    expect(records.find(record => record.id === staffCase.id)?.category).toBe("Flyering");
+    expect(records.find(record => record.status === "active")).toMatchObject({
+      title: "Edited sample title", category: "Flyers, graffiti, or symbols",
+    });
+    expect(records.find(record => record.status === "closed")?.category).toBe("Flyers, graffiti, or symbols");
+    expect(records.find(record => record.id === unassigned.id)?.category).toBe("Threat or physical incident");
+  });
+
+  it("preserves cases, tasks, and attachments across days", async () => {
+    await ensureDemoInitialized(db, NOW);
+    const actor = await persona("rabbi");
+    const [record] = await db.insert(jcrcCases).values({ title: "Fictional case", createdBy: actor.id }).returning();
+    const [task] = await db.insert(jcrcTasks).values({
+      title: "Follow up", caseId: record.id, createdBy: actor.id, assignedUserId: actor.id,
+    }).returning();
+    const [attachment] = await db.insert(jcrcAttachments).values({
+      caseId: record.id, filename: "fictional.jpg", content: Buffer.from([1]), uploadedBy: actor.id,
+    }).returning();
+
+    await ensureDemoInitialized(db, new Date(NOW.getTime() + 24 * 3_600_000));
+    expect((await persona("rabbi")).id).toBe(actor.id);
+    expect(await db.select({ id: jcrcCases.id }).from(jcrcCases)).toEqual([{ id: record.id }]);
+    expect(await db.select({ id: jcrcTasks.id }).from(jcrcTasks)).toEqual([{ id: task.id }]);
+    expect(await db.select({ id: jcrcAttachments.id }).from(jcrcAttachments)).toEqual([{ id: attachment.id }]);
   });
 
   it("'Start over' does nothing within half a minute of the last one", async () => {
@@ -156,7 +218,7 @@ describe("the fences", () => {
   it("never empties a database that holds a real account", async () => {
     await addActor(db, "rabbi@example.test", "clergy");
     await expect(resetDemo(db, NOW)).rejects.toBeInstanceOf(NotADemoDatabase);
-    await expect(ensureDemoFresh(db, NOW)).rejects.toBeInstanceOf(NotADemoDatabase);
+    await expect(ensureDemoInitialized(db, NOW)).rejects.toBeInstanceOf(NotADemoDatabase);
     expect((await db.select().from(users)).map((u) => u.email)).toEqual(["rabbi@example.test"]);
   });
 

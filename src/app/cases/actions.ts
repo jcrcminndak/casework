@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { getDb } from '@/server/db/client';
 import { jcrcCases, jcrcCollaborators, jcrcCaseIndividuals, jcrcCaseInstitutions, users } from '@/server/db/schema';
 import { requireCaseActor, uuidPattern } from './access';
+import { caseCategories } from './categories';
 
 export async function saveCase(form: FormData) {
   const actor = await requireCaseActor();
@@ -16,13 +17,15 @@ export async function saveCase(form: FormData) {
   };
   const id = value('id', 36);
   const title = value('title', 200);
-  const status = value('status', 10);
+  const requestedStatus = id ? value('status', 10) : 'open';
   const lead = value('lead', 36) || null;
+  const status = requestedStatus === 'closed' ? 'closed' : lead ? 'active' : 'new';
+  const category = value('category', 100) || null;
   const incidentDate = value('incidentDate', 10) || null;
   const collaborators = [...new Set(form.getAll('collaborators'))];
-  if (!title || (id && !uuidPattern.test(id)) || (status !== 'new' && status !== 'active' && status !== 'closed') || (lead && !uuidPattern.test(lead)) || (status === 'new' && lead) || (status === 'active' && !lead) || (incidentDate && !/^\d{4}-\d{2}-\d{2}$/.test(incidentDate)) || collaborators.length > 100 || collaborators.some(v => typeof v !== 'string' || !uuidPattern.test(v) || v === lead)) throw new Error('Invalid case input');
+  if (!title || (id && !uuidPattern.test(id)) || !['open', 'closed', 'new', 'active'].includes(requestedStatus) || (lead && !uuidPattern.test(lead)) || (incidentDate && !/^\d{4}-\d{2}-\d{2}$/.test(incidentDate)) || collaborators.length > 100 || collaborators.some(v => typeof v !== 'string' || !uuidPattern.test(v) || v === lead)) throw new Error('Invalid case input');
   const assigned = [...(lead ? [lead] : []), ...collaborators as string[]];
-  const fields = { title, description: value('description', 20000) || null, category: value('category', 100) || null, location: value('location', 300) || null, incidentDate, status, leadUserId: lead, resolution: value('resolution', 20000) || null } as const;
+  const fields = { title, description: value('description', 20000) || null, category, location: value('location', 300) || null, incidentDate, status, leadUserId: lead, resolution: value('resolution', 20000) || null } as const;
   const saved = await getDb().transaction(async tx => {
     if (assigned.length) {
       const eligible = await tx.select({id: users.id}).from(users).where(and(eq(users.active,true), inArray(users.role,['owner','clergy']), inArray(users.id,assigned)));
@@ -30,6 +33,9 @@ export async function saveCase(form: FormData) {
     }
     const [old] = id ? await tx.select().from(jcrcCases).where(eq(jcrcCases.id,id)).for('update') : [];
     if (id && !old) throw new Error('Case unavailable');
+    if (category && category !== old?.category && !caseCategories.includes(category)) {
+      throw new Error('Invalid case category');
+    }
     const closedAt = status === 'closed' ? old?.closedAt ?? new Date() : null;
     const [row] = id ? await tx.update(jcrcCases).set({...fields,closedAt}).where(eq(jcrcCases.id,id)).returning({id:jcrcCases.id}) : await tx.insert(jcrcCases).values({...fields,closedAt,createdBy:actor.id}).returning({id:jcrcCases.id});
     await tx.delete(jcrcCollaborators).where(eq(jcrcCollaborators.caseId,row.id));
@@ -47,7 +53,8 @@ export async function saveCase(form: FormData) {
     }
     return row.id;
   });
+  revalidatePath('/');
   revalidatePath('/cases');
   revalidatePath('/contacts');
-  redirect('/cases?id='+saved);
+  redirect(`/cases?id=${saved}&saved=${id ? 'updated' : 'created'}#case-save-status`);
 }

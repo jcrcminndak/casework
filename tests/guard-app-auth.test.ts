@@ -44,7 +44,7 @@ const DEMO_ENTRY = ["demo/page.tsx", "demo/actions.ts", "demo/own/page.tsx"];
 const isPublic = (r: string) => PUBLIC.has(r) || inPublicPrefix(r) || r === CAPTURE_ROUTE || r === CRON_ROUTE || DEMO_ENTRY.includes(r);
 // Helpers that resolve the viewer themselves (getConnectorViewer: from a connector token, through the
 // same allowlist resolution); add one here only when it really does.
-const VIEWER_CALLS = /\b(getViewer|getConnectorViewer)\s*\(/;
+const VIEWER_CALLS = /\b(getViewer|getConnectorViewer|requireCaseActor)\s*\(/;
 
 function files(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : /\.(ts|tsx)$/.test(e.name) ? [join(dir, e.name)] : []));
@@ -89,6 +89,12 @@ describe("guard: every app entry point checks the viewer", () => {
       }
     }
     expect(missing).toEqual([]);
+  });
+
+  it("the JCRC casework access helper resolves the viewer and checks the role", () => {
+    const src = readFileSync(join(APP, "cases/access.ts"), "utf8");
+    expect(src).toMatch(/actorOrRedirect\(await getViewer\(\)\)/);
+    expect(src).toMatch(/if \(!isClergyLevel\(actor\)\) notFound\(\)/);
   });
 
   it("the demo's front door does not exist outside a demo build", () => {

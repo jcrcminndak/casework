@@ -9,7 +9,7 @@ import {
   noticeClass,
 } from "@/components/ui";
 import { APP_NAME, CONGREGATION_NAME, DEMO_TAGLINE } from "@/lib/brand";
-import { DEMO_PERSONAS, isDemo } from "@/lib/demo";
+import { DEMO_CASEWORK_PERSONAS, isDemo } from "@/lib/demo";
 import { DEMO_GATE_COOKIE, demoGateOpen } from "@/server/demo/gate";
 import { enterDemo, startDemoOver, unlockDemo } from "./actions";
 
@@ -35,7 +35,7 @@ export default async function DemoPage({
     (await cookies()).get(DEMO_GATE_COOKIE)?.value
   );
 
-  const staff = DEMO_PERSONAS.slice(0, 2);
+  const staff = DEMO_CASEWORK_PERSONAS;
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -227,9 +227,8 @@ export default async function DemoPage({
               </summary>
 
               <p className="mt-2 text-sm text-rubric">
-                This restores the original sample data for
-                all demonstration users and removes changes
-                made during testing.
+                This clears cases, tasks, attachments, and other changes
+                for everyone using this demo, then restores the original sample data.
               </p>
 
               <form

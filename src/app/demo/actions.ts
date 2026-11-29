@@ -6,7 +6,7 @@ import { notFound, redirect } from "next/navigation";
 import { DEMO_COOKIE, demoPersona, isDemo } from "@/lib/demo";
 import { getDb } from "@/server/db/client";
 import { DEMO_GATE_COOKIE, demoCodeMatches, demoGateOpen, demoGateToken } from "@/server/demo/gate";
-import { ensureDemoFresh, resetDemo, START_OVER_GAP_MS } from "@/server/demo/reset";
+import { ensureDemoInitialized, resetDemo, START_OVER_GAP_MS } from "@/server/demo/reset";
 
 const MONTH_SECONDS = 30 * 24 * 60 * 60;
 
@@ -35,7 +35,7 @@ export async function enterDemo(form: FormData): Promise<void> {
   await gateOrRedirect();
   const persona = demoPersona(form.get("persona"));
   if (!persona) redirect("/demo");
-  await ensureDemoFresh(getDb());
+  await ensureDemoInitialized(getDb());
   (await cookies()).set(DEMO_COOKIE, persona.key, cookieOptions);
   // Each role lands on its own home: the pages send a lead to Volunteers and the office to Report.
   redirect("/");

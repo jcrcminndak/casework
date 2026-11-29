@@ -39,8 +39,7 @@ The application should support collaborative casework rather than siloed individ
 
 A central landing page that helps staff understand what needs their attention.
 
-- New incident reports awaiting review.
-- New cases awaiting assignment.
+- Unassigned cases.
 - Active cases.
 - My assigned cases.
 - Cases, individuals, and institutions I follow.
@@ -48,7 +47,7 @@ A central landing page that helps staff understand what needs their attention.
 - Overdue tasks.
 - Recent case activity.
 
-### 2. Intake and Inbox
+### 2. Case Intake
 
 Incidents and requests for support arrive through multiple channels:
 
@@ -59,15 +58,13 @@ Incidents and requests for support arrive through multiple channels:
 - Direct outreach to staff.
 - Other informal reporting channels.
 
-Staff can quickly capture a report without needing to complete every field immediately.
+Staff use New case to capture an event without needing to complete every field immediately.
 
-Incoming reports can be reviewed, assigned, connected to an existing case, converted into a new case, or closed without further action.
-
-Staff can also initiate cases directly without going through the shared inbox.
+Staff can assign a lead when they create a case or leave it unassigned. Staff can close a case without further action. A submitted report can be linked to an existing case.
 
 The goal is to integrate JCRC's existing website reporting form directly into the intake system, eliminating the need to manually forward reports to the entire Education Team.
 
-Original reports should be preserved in accordance with JCRC's data retention policy.
+Original reports should be preserved in accordance with JCRC's data retention policy. Linked reports and their evidence remain accessible from the case.
 
 ### 3. Triage and Case Assignment
 
@@ -106,14 +103,14 @@ Each case should support:
 - Status.
 - Case notes and activity history.
 - Follow-up tasks.
-- Supporting documentation.
+- Supporting photos and documents.
 - Resolution and outcomes.
 
 Multiple reports may relate to a single case. Multiple cases may relate to the same individual or institution.
 
 #### Case Statuses
 
-- **New (awaiting assignment):** A case has been opened but does not yet have a designated case lead.
+- **Unassigned:** An open case has no designated case lead.
 - **Active:** A case has been assigned and remains open, including cases awaiting a response or being monitored.
 - **Closed:** No further active casework is currently anticipated.
 
@@ -339,7 +336,6 @@ The application should reduce administrative burden rather than create additiona
 The application should include the following primary sections:
 
 - Dashboard
-- Inbox
 - Cases
 - People
 - Institutions
@@ -354,7 +350,7 @@ Administrative settings and staff management should be accessible to authorized 
 
 - JCRC branding and navigation.
 - Dashboard.
-- Incident intake and inbox.
+- Incident intake and review in Cases.
 - Triage and case assignment.
 - Case management.
 - Individual and institutional records.

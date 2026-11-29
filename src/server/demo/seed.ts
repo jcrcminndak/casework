@@ -35,7 +35,7 @@ import { accountId, contactId, contactOf, fullName, yahrzeitId } from "./congreg
 
 type Team = { rabbi: Actor; rabbi2: Actor; lead: Actor; office: Actor; director: Actor };
 
-/** The five demo accounts. The caller has already emptied the users table. */
+/** The fictional demo accounts. The caller has already emptied the users table. */
 export async function insertDemoTeam(db: Db): Promise<Team> {
   const rows = await db
     .insert(users)

@@ -1,5 +1,5 @@
 /** Shared class strings so every control is at least 44px tall and looks the same. */
-const base = "inline-flex min-h-11 items-center justify-center rounded-md px-4 py-2 text-center text-sm font-semibold transition-colors disabled:opacity-60";
+const base = "button-feedback inline-flex min-h-11 items-center justify-center rounded-md px-4 py-2 text-center text-sm font-semibold transition-colors disabled:opacity-60";
 export const btnPrimary = `${base} bg-action text-on-action hover:bg-action-strong`;
 /** The primary button of an occasion, in the fill of its kind. Everything that is not an occasion uses btnPrimary. */
 export const btnKind = {
@@ -36,7 +36,7 @@ export const btnOnShell = `${base} border border-on-shell-muted text-on-shell ho
 export const btnSelected = `${base} border-2 border-action bg-selected text-action`;
 /** On a laptop a full-width button takes the width of its words, with a floor, and no longer spans the column. Add to a button that is full-width on a phone. */
 export const btnLaptopNatural = "lg:w-auto lg:min-w-44 lg:flex-none lg:self-start";
-export const btnText ="inline-flex min-h-11 items-center text-sm font-medium text-action underline underline-offset-4 hover:text-action-strong";
+export const btnText ="button-feedback inline-flex min-h-11 items-center text-sm font-medium text-action underline underline-offset-4 hover:text-action-strong";
 export const inputClass = "min-h-11 w-full rounded-md border border-control bg-surface px-3 text-base text-ink placeholder:text-rubric";
 export const labelClass = "mb-1 block text-sm font-semibold text-ink";
 export const cardClass = "rounded-md border border-rule bg-surface p-4";
