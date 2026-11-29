@@ -1,5 +1,7 @@
 import { redirect } from 'next/navigation';
+import { requireCaseActor } from '../cases/access';
 
-export default function PreviousInbox() {
+export default async function PreviousInbox() {
+  await requireCaseActor();
   redirect('/cases?view=intake');
 }
