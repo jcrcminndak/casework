@@ -1,55 +1,44 @@
-import Link from "next/link";
-import { FollowUpRow } from "./follow-up-row";
-import { holdersOf } from "./holders";
-import { longDate } from "@/lib/format";
-import { canSeeLifecycle, isClergyLevel, type Actor } from "@/server/access/policy";
-import { listFollowUps } from "@/server/care/follow-ups";
-import { listInbox } from "@/server/care/proposals";
-import { listTeam } from "@/server/care/users";
-import { getDb } from "@/server/db/client";
-import { chicagoToday } from "@/server/lifecycle/window";
-import { soft } from "@/server/soft";
-import { LoadNotice } from "@/components/load-notice";
+import Link from 'next/link';
+import { and, asc, count, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { isDemo } from '@/lib/demo';
+import { isClergyLevel, type Actor } from '@/server/access/policy';
+import { getDb } from '@/server/db/client';
+import { jcrcCases, jcrcTasks, jcrcActivities, users } from '@/server/db/schema';
+import { chicagoToday } from '@/server/lifecycle/window';
+import { btnPrimary, cardClass } from '@/components/ui';
+
+const activityLabels: Record<string,string> = {call:'Phone call',email:'Email',meeting:'Meeting',text:'Text message',note:'General note',other:'Other'};
 
 export async function TodayBody({ actor }: { actor: Actor }) {
+  // Match the existing JCRC record access boundary. Never query these tables outside demo mode.
+  if (!isDemo() || !isClergyLevel(actor)) return <p className={cardClass}>The JCRC dashboard is not available for this account.</p>;
+  const db = getDb();
   const today = chicagoToday(new Date());
-  const inboxAllowed = canSeeLifecycle(actor);
-  const [tasks, inbox, holders] = await Promise.all([
-    soft("Dashboard: follow-ups unavailable", null, () => listFollowUps(getDb(), actor, { open: true })),
-    inboxAllowed ? soft("Dashboard: inbox unavailable", null, () => listInbox(getDb(), actor)) : Promise.resolve(null),
-    isClergyLevel(actor) ? soft("Dashboard: holders unavailable", [], async () => holdersOf(await listTeam(getDb(), actor))) : Promise.resolve([]),
+  const mine = and(eq(jcrcTasks.assignedUserId,actor.id),isNull(jcrcTasks.completedAt));
+  const [active,newCases,openTasks,overdue,cases,tasks,activities] = await Promise.all([
+    db.select({n:count()}).from(jcrcCases).where(eq(jcrcCases.status,'active')),
+    db.select({n:count()}).from(jcrcCases).where(eq(jcrcCases.status,'new')),
+    db.select({n:count()}).from(jcrcTasks).where(mine),
+    db.select({n:count()}).from(jcrcTasks).where(and(mine,lt(jcrcTasks.dueDate,today))),
+    db.select({id:jcrcCases.id,title:jcrcCases.title,status:jcrcCases.status,lead:users.name}).from(jcrcCases).leftJoin(users,eq(users.id,jcrcCases.leadUserId)).where(inArray(jcrcCases.status,['new','active'])).orderBy(sql`case when ${jcrcCases.status} = 'new' then 0 else 1 end`,desc(jcrcCases.updatedAt)).limit(8),
+    db.select({id:jcrcTasks.id,title:jcrcTasks.title,dueDate:jcrcTasks.dueDate,priority:jcrcTasks.priority,caseId:jcrcTasks.caseId,individualId:jcrcTasks.individualId,institutionId:jcrcTasks.institutionId}).from(jcrcTasks).where(mine).orderBy(asc(jcrcTasks.dueDate),asc(jcrcTasks.createdAt)).limit(8),
+    db.select({id:jcrcActivities.id,kind:jcrcActivities.kind,body:jcrcActivities.body,occurredAt:jcrcActivities.occurredAt,author:users.name}).from(jcrcActivities).leftJoin(users,eq(users.id,jcrcActivities.authorId)).orderBy(desc(jcrcActivities.occurredAt),desc(jcrcActivities.createdAt)).limit(6),
   ]);
-  const mine = tasks?.filter((f) => f.ownerUserId === actor.id || f.ownerUserId === null);
   const metrics = [
-    ...(inboxAllowed ? [{ label: "Incoming reports (legacy)", count: inbox?.length, href: "/inbox" }] : []),
-    { label: "Overdue follow-ups", count: mine?.filter((f) => f.dueDate < today).length },
-    { label: "Due today", count: mine?.filter((f) => f.dueDate === today).length },
-    { label: "Upcoming follow-ups", count: mine?.filter((f) => f.dueDate > today).length },
+    {label:'Active cases',n:active[0]?.n??0,href:'/cases?status=active'},
+    {label:'Unassigned cases',n:newCases[0]?.n??0,href:'/cases?status=new'},
+    {label:'My open tasks',n:openTasks[0]?.n??0,href:'/tasks?view=mine'},
+    {label:'My overdue tasks',n:overdue[0]?.n??0,href:'/tasks?view=mine'},
   ];
-  return (
-    <div className="flex flex-col gap-6">
-      <p className="text-sm text-rubric">{longDate(today)}</p>
-      <section className="rounded-md border border-rule bg-tint p-4">
-        <h2 className="font-semibold">Workspace under development</h2>
-        <p className="mt-2 text-sm text-rubric">Case management, institutions and the New / Active / Closed workflow are not yet available. The counts and follow-ups below use the existing care database, not JCRC case records. Do not enter confidential information in the demonstration.</p>
-      </section>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {metrics.map((m) => (
-          <div key={m.label} className="rounded-md border border-rule bg-surface p-4">
-            <p className="text-sm text-rubric">{m.label}</p>
-            <p className="mt-2 text-3xl font-bold tabular-nums text-action">{m.count ?? "—"}</p>
-            {"href" in m && m.href ? <Link href={m.href} className="mt-2 inline-block text-sm text-action underline">Open inbox</Link> : null}
-          </div>
-        ))}
-      </div>
-      <section id="follow-ups">
-        <h2 className="mb-3 text-xl font-bold">My follow-ups and unassigned tasks</h2>
-        {mine === undefined ? <LoadNotice what="Your follow-ups" /> : mine.length === 0 ? <p className="text-rubric">No open follow-ups.</p> : (
-          <ul className="flex flex-col gap-3">
-            {mine.map((f) => <FollowUpRow key={f.id} followUp={f} today={today} canEdit={isClergyLevel(actor)} holders={holders} actorId={actor.id} />)}
-          </ul>
-        )}
-      </section>
+  return <div className="grid gap-6">
+    <header><h2 className="text-2xl font-bold">Your casework at a glance</h2><p className="text-sm text-rubric">{today} · Demonstration only. Use fictional information.</p></header>
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{metrics.map(m=><Link key={m.label} href={m.href} className={`${cardClass} block hover:underline`}><p className="text-sm text-rubric">{m.label}</p><p className="mt-2 text-3xl font-bold tabular-nums text-action">{m.n}</p></Link>)}</div>
+    <nav className="flex flex-wrap gap-2"><Link className={btnPrimary} href="/cases?id=new">+ New case</Link><Link className={btnPrimary} href="/activities">+ Log activity</Link><Link className={btnPrimary} href="/tasks">+ New task</Link></nav>
+    <div className="grid gap-5 lg:grid-cols-2">
+      <section className={cardClass}><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">My open tasks</h2><Link className="text-sm underline" href="/tasks?view=mine">All my tasks</Link></div>
+      {tasks.length===0?<p className="text-sm text-rubric">No open tasks assigned to you.</p>:<ul className="divide-y divide-rule">{tasks.map(t=><li key={t.id} className="py-3"><Link className="font-semibold underline" href="/tasks?view=mine">{t.title}</Link><p className="text-sm text-rubric">{t.dueDate?(t.dueDate<today?'Overdue · ':t.dueDate===today?'Due today · ':'Due · ')+t.dueDate:'No due date'} · {t.priority} priority</p><div className="flex flex-wrap gap-3 text-sm">{t.caseId&&<Link className="underline" href={'/cases?id='+t.caseId}>Related case</Link>}{t.individualId&&<Link className="underline" href={'/contacts?kind=individual&id='+t.individualId}>Related individual</Link>}{t.institutionId&&<Link className="underline" href={'/contacts?kind=institution&id='+t.institutionId}>Related institution</Link>}</div></li>)}</ul>}</section>
+      <section className={cardClass}><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">Active &amp; unassigned cases</h2><Link className="text-sm underline" href="/cases">All cases</Link></div>{cases.length===0?<p className="text-sm text-rubric">No active or unassigned cases.</p>:<ul className="divide-y divide-rule">{cases.map(c=><li key={c.id} className="py-3"><Link className="font-semibold underline" href={'/cases?id='+c.id}>{c.title}</Link><p className="text-sm text-rubric">{c.status==='new'?'Unassigned':`Active · ${c.lead??'Assigned staff member'}`}</p></li>)}</ul>}</section>
     </div>
-  );
+    <section className={cardClass}><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">Recent team activity</h2><Link className="text-sm underline" href="/activities">All activities</Link></div>{activities.length===0?<p className="text-sm text-rubric">No activities recorded yet.</p>:<ul className="divide-y divide-rule">{activities.map(a=><li key={a.id} className="py-3"><p className="font-semibold">{activityLabels[a.kind]??a.kind}</p><p className="text-sm text-rubric">{a.occurredAt.toISOString().slice(0,10)} · {a.author??'Staff member'}</p><p className="text-sm break-words">{a.body.length>180?a.body.slice(0,180)+'…':a.body}</p></li>)}</ul>}</section>
+  </div>;
 }
