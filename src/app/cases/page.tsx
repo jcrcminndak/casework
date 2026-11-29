@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { AppShell } from '@/components/shell/app-shell';
 import { btnPrimary, btnQuiet, cardClass, inputClass, labelClass } from '@/components/ui';
 import { getDb } from '@/server/db/client';
-import { jcrcCases, jcrcCollaborators, users } from '@/server/db/schema';
+import { jcrcCases, jcrcCollaborators, jcrcIndividuals, jcrcInstitutions, jcrcCaseIndividuals, jcrcCaseInstitutions, users } from '@/server/db/schema';
 import { requireCaseActor, uuidPattern } from './access';
 import { saveCase } from './actions';
 export const dynamic = 'force-dynamic';
@@ -21,6 +21,10 @@ export default async function Cases({searchParams}:{searchParams:Promise<Record<
     const [record] = id === 'new' ? [] : await db.select().from(jcrcCases).where(eq(jcrcCases.id,id));
     if (id !== 'new' && !record) notFound();
     const collaborators = record ? await db.select().from(jcrcCollaborators).where(eq(jcrcCollaborators.caseId,record.id)) : [];
+    const people=await db.select().from(jcrcIndividuals).orderBy(jcrcIndividuals.name);
+    const institutions=await db.select().from(jcrcInstitutions).orderBy(jcrcInstitutions.name);
+    const linkedPeople=record?await db.select().from(jcrcCaseIndividuals).where(eq(jcrcCaseIndividuals.caseId,record.id)):[];
+    const linkedInstitutions=record?await db.select().from(jcrcCaseInstitutions).where(eq(jcrcCaseInstitutions.caseId,record.id)):[];
     return <AppShell actor={actor} title={record ? 'Case record' : 'New case'} wide>
       <Link href="/cases" className={btnQuiet}>Back to cases</Link>
       <p className="my-4 text-sm text-rubric">Demonstration only. Use fictional information. Demo records may be reset automatically.</p>
@@ -35,6 +39,9 @@ export default async function Cases({searchParams}:{searchParams:Promise<Record<
         <label className={labelClass}>Case lead<select className={inputClass} name="lead" defaultValue={record?.leadUserId ?? ''}><option value="">Unassigned</option>{staff.map(s=><option key={s.id} value={s.id}>{s.name ?? s.email}</option>)}</select></label>
         <p className="text-sm text-rubric">New cases must be unassigned. Active cases require a lead. Do not select the lead as a collaborator.</p>
         <fieldset><legend className={labelClass}>Collaborators</legend>{staff.map(s=><label key={s.id} className="flex gap-2 py-2"><input type="checkbox" name="collaborators" value={s.id} defaultChecked={collaborators.some(c=>c.userId===s.id)}/>{s.name ?? s.email}</label>)}</fieldset>
+        <input type="hidden" name="relationshipsPresent" value="yes"/>
+        <fieldset><legend className={labelClass}>Related individuals</legend><Link className="underline text-sm" href="/contacts?kind=individual&id=new" target="_blank">Create individual (opens new tab)</Link>{people.map(p=><label key={p.id} className="flex gap-2 py-2"><input type="checkbox" name="individuals" value={p.id} defaultChecked={linkedPeople.some(l=>l.individualId===p.id)}/>{p.name}</label>)}</fieldset>
+        <fieldset><legend className={labelClass}>Related institutions</legend><Link className="underline text-sm" href="/contacts?kind=institution&id=new" target="_blank">Create institution (opens new tab)</Link>{institutions.map(p=><label key={p.id} className="flex gap-2 py-2"><input type="checkbox" name="institutions" value={p.id} defaultChecked={linkedInstitutions.some(l=>l.institutionId===p.id)}/>{p.name}</label>)}</fieldset>
         <label className={labelClass}>Resolution / closing notes<textarea className={`${inputClass} py-2`} name="resolution" rows={3} maxLength={20000} defaultValue={record?.resolution ?? ''}/></label>
         <button className={btnPrimary} type="submit">{record?'Save changes':'Create case'}</button>
       </form>

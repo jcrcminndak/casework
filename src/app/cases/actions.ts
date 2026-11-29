@@ -3,7 +3,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { getDb } from '@/server/db/client';
-import { jcrcCases, jcrcCollaborators, users } from '@/server/db/schema';
+import { jcrcCases, jcrcCollaborators, jcrcCaseIndividuals, jcrcCaseInstitutions, users } from '@/server/db/schema';
 import { requireCaseActor, uuidPattern } from './access';
 
 export async function saveCase(form: FormData) {
@@ -34,8 +34,20 @@ export async function saveCase(form: FormData) {
     const [row] = id ? await tx.update(jcrcCases).set({...fields,closedAt}).where(eq(jcrcCases.id,id)).returning({id:jcrcCases.id}) : await tx.insert(jcrcCases).values({...fields,closedAt,createdBy:actor.id}).returning({id:jcrcCases.id});
     await tx.delete(jcrcCollaborators).where(eq(jcrcCollaborators.caseId,row.id));
     if (collaborators.length) await tx.insert(jcrcCollaborators).values((collaborators as string[]).map(userId => ({caseId:row.id,userId})));
+    if (form.get('relationshipsPresent') === 'yes') {
+      const ids = (key:string) => [...new Set(form.getAll(key))].map(v=>{if(typeof v!=='string'||!uuidPattern.test(v))throw new Error('Invalid relationship');return v;});
+      const people=ids('individuals'), institutions=ids('institutions');
+      if(people.length>500||institutions.length>500)throw new Error('Too many relationships');
+      const oldPeople=await tx.select().from(jcrcCaseIndividuals).where(eq(jcrcCaseIndividuals.caseId,row.id));
+      for(const old of oldPeople)if(!people.includes(old.individualId))await tx.delete(jcrcCaseIndividuals).where(and(eq(jcrcCaseIndividuals.caseId,row.id),eq(jcrcCaseIndividuals.individualId,old.individualId)));
+      const added=people.filter(individualId=>!oldPeople.some(p=>p.individualId===individualId));
+      if(added.length)await tx.insert(jcrcCaseIndividuals).values(added.map(individualId=>({caseId:row.id,individualId})));
+      await tx.delete(jcrcCaseInstitutions).where(eq(jcrcCaseInstitutions.caseId,row.id));
+      if(institutions.length)await tx.insert(jcrcCaseInstitutions).values(institutions.map(institutionId=>({caseId:row.id,institutionId})));
+    }
     return row.id;
   });
   revalidatePath('/cases');
+  revalidatePath('/contacts');
   redirect('/cases?id='+saved);
 }
