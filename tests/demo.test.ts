@@ -7,11 +7,11 @@ import { listCareItems, listCareItemStubs } from "@/server/care/care-items";
 import { listFollowUps } from "@/server/care/follow-ups";
 import { getPersonPage } from "@/server/care/person-page";
 import { listInbox } from "@/server/care/proposals";
-import { careItems, users } from "@/server/db/schema";
+import { careItems, jcrcCases, users } from "@/server/db/schema";
 import type { Db } from "@/server/db/types";
 import { accountId, contactId, CONTACTS, HOUSEHOLDS } from "@/server/demo/congregation";
 import { demoAccessCode, demoCodeMatches, demoGateOpen, demoGateToken } from "@/server/demo/gate";
-import { assertDemoDatabase, ensureDemoFresh, NotADemoDatabase, resetDemo } from "@/server/demo/reset";
+import { assertDemoDatabase, ensureDemoCaseworkStaff, ensureDemoFresh, NotADemoDatabase, resetDemo } from "@/server/demo/reset";
 import { demoSalesforce } from "@/server/demo/salesforce";
 import { emailStatus } from "@/server/email/config";
 import { aiSortingEnabled } from "@/server/care/ai-config";
@@ -93,6 +93,18 @@ describe("the invented congregation answers the app's own Salesforce queries", (
 });
 
 describe("the starting story", () => {
+  it("adds fictional staff to an existing demo without resetting cases", async () => {
+    const original = await addActor(db, demoEmail("rabbi"), "owner");
+    const [record] = await db.insert(jcrcCases).values({ title: "Fictional case", createdBy: original.id }).returning();
+    await Promise.all([ensureDemoCaseworkStaff(db), ensureDemoCaseworkStaff(db)]);
+
+    for (const key of ["jordan", "maya", "priya"] as const) {
+      expect(await persona(key)).toMatchObject({ role: "clergy" });
+    }
+    expect(await persona("rabbi")).toMatchObject({ id: original.id, name: "Rachel Miller" });
+    expect(await db.select({ id: jcrcCases.id }).from(jcrcCases)).toEqual([{ id: record.id }]);
+  });
+
   it("writes every scene, and each role then sees its own share", async () => {
     const done = await resetDemo(db, NOW);
     expect(done).toEqual({ reset: true, failed: [] });
@@ -105,7 +117,7 @@ describe("the starting story", () => {
     const mine = (await listCareItems(db, rabbi)).map((i) => i.displayName).sort();
     expect(mine).toEqual(["Aaron Goldberg", "Bella Mendel", "Deborah Abrams", "Gloria Abrams", "Harold Rosen", "Ruth Friedman", "Sara Cohen", "Sylvia Blum"]);
     expect((await listCareItems(db, rabbi2)).map((i) => i.displayName)).not.toContain("Aaron Goldberg");
-    expect(await listCareItemStubs(db, rabbi2)).toMatchObject([{ displayName: "Aaron Goldberg", ownerName: "Rabbi Miriam Adler" }]);
+    expect(await listCareItemStubs(db, rabbi2)).toMatchObject([{ displayName: "Aaron Goldberg", ownerName: rabbi.name }]);
 
     // Something is due today and something is overdue.
     const due = await listFollowUps(db, rabbi, {});

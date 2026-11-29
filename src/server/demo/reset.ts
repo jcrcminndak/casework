@@ -6,8 +6,8 @@
  * refuses a database that holds any account that is not a demo account: pointed at a real
  * congregation's database by mistake, it throws and changes nothing.
  */
-import { and, eq, sql } from "drizzle-orm";
-import { DEMO_EMAIL_DOMAIN, isDemo } from "@/lib/demo";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { DEMO_CASEWORK_PERSONAS, DEMO_EMAIL_DOMAIN, demoEmail, isDemo } from "@/lib/demo";
 import { journeyTemplates, sfDayCache, users } from "@/server/db/schema";
 import type { Db } from "@/server/db/types";
 import { DEFAULT_TEMPLATES, JOURNEY_KEYS } from "@/server/journeys/templates";
@@ -74,4 +74,24 @@ export async function resetDemo(db: Db, now: Date = new Date(), opts: { onlyIfSt
 export async function ensureDemoFresh(db: Db, now: Date = new Date()): Promise<void> {
   if (await seededOn(db, chicagoToday(now))) return;
   await resetDemo(db, now, { onlyIfStale: true });
+}
+
+/** Add new fictional staff to an already seeded demo without resetting its records. */
+export async function ensureDemoCaseworkStaff(db: Db): Promise<void> {
+  await assertDemoDatabase(db);
+  const staff = DEMO_CASEWORK_PERSONAS.map((persona) => ({
+    email: demoEmail(persona.key),
+    name: persona.name,
+    role: persona.role,
+    active: true,
+    summaryPref: "none" as const,
+  }));
+  const existing = await db.select({ email: users.email, name: users.name }).from(users)
+    .where(inArray(users.email, staff.map(({ email }) => email)));
+  const changes = staff.filter(({ email, name }) => existing.find((row) => row.email === email)?.name !== name);
+  if (changes.length === 0) return;
+  await db.insert(users).values(changes).onConflictDoUpdate({
+    target: users.email,
+    set: { name: sql`excluded.name` },
+  });
 }
