@@ -23,5 +23,9 @@ export async function saveActivity(form: FormData) {
   revalidatePath('/cases');
   const returnCase = form.get('returnCase');
   if (typeof returnCase === 'string' && cases.includes(returnCase)) redirect('/cases?id='+returnCase+'#activity-history');
+  revalidatePath('/contacts');
+  const returnIndividual=form.get('returnIndividual'), returnInstitution=form.get('returnInstitution');
+  if(typeof returnIndividual==='string' && people.includes(returnIndividual)) redirect('/contacts?kind=individual&id='+returnIndividual+'#activity-history');
+  if(typeof returnInstitution==='string' && institutions.includes(returnInstitution)) redirect('/contacts?kind=institution&id='+returnInstitution+'#activity-history');
   redirect('/activities');
 }
