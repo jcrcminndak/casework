@@ -51,7 +51,7 @@ export default async function Cases({searchParams}:{searchParams:Promise<Record<
     const history = record ? await db.select({activity:jcrcActivities,author:users.name}).from(jcrcActivityCases).innerJoin(jcrcActivities,eq(jcrcActivities.id,jcrcActivityCases.activityId)).leftJoin(users,eq(users.id,jcrcActivities.authorId)).where(eq(jcrcActivityCases.caseId,record.id)).orderBy(desc(jcrcActivities.occurredAt),desc(jcrcActivities.createdAt)) : [];
     return <AppShell actor={actor} title={record ? 'Case record' : 'New case'} wide>
       <Link href="/cases" className={btnQuiet}>Back to cases</Link>
-      <p className="my-4 text-sm text-rubric">Demonstration only. Use fictional information. Demo records may be reset automatically.</p>
+      <p className="my-4 text-sm text-rubric">Demonstration only. Use fictional information.</p>
       <form action={saveCase} className={`${cardClass} grid gap-4`}>
         <input type="hidden" name="id" value={record?.id ?? ''}/>
         <label className={labelClass}>Case title<input className={inputClass} name="title" required maxLength={200} defaultValue={record?.title}/></label>
@@ -102,7 +102,7 @@ export default async function Cases({searchParams}:{searchParams:Promise<Record<
     .where(inArray(jcrcIntakeReports.status, ['new', 'under_review', 'archived'])).limit(1);
   const rows = await db.select().from(jcrcCases).where(and(status ? eq(jcrcCases.status,status) : undefined,q ? or(ilike(jcrcCases.title,`%${q}%`),ilike(jcrcCases.category,`%${q}%`)) : undefined)).orderBy(desc(jcrcCases.updatedAt)).limit(200);
   return <AppShell actor={actor} title="Cases" wide>
-    <p className="mb-4 text-sm text-rubric">Demonstration only. Use fictional information. Demo records may be reset automatically.</p>
+    <p className="mb-4 text-sm text-rubric">Demonstration only. Use fictional information.</p>
     <nav aria-label="Cases" className="mb-4 flex flex-wrap gap-2">
       <Link href="/cases?id=new" className={btnPrimary}>+ New case</Link>
       <Link href="/cases?status=new" className={btnQuiet}>Unassigned</Link>

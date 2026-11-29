@@ -1,4 +1,3 @@
-import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEMO_PERSONAS, demoEmail } from "@/lib/demo";
 import { resolveActor } from "@/server/access/actor";
@@ -7,11 +6,11 @@ import { listCareItems, listCareItemStubs } from "@/server/care/care-items";
 import { listFollowUps } from "@/server/care/follow-ups";
 import { getPersonPage } from "@/server/care/person-page";
 import { listInbox } from "@/server/care/proposals";
-import { careItems, jcrcCases, users } from "@/server/db/schema";
+import { jcrcAttachments, jcrcCases, jcrcTasks, users } from "@/server/db/schema";
 import type { Db } from "@/server/db/types";
 import { accountId, contactId, CONTACTS, HOUSEHOLDS } from "@/server/demo/congregation";
 import { demoAccessCode, demoCodeMatches, demoGateOpen, demoGateToken } from "@/server/demo/gate";
-import { assertDemoDatabase, ensureDemoCaseworkStaff, ensureDemoFresh, NotADemoDatabase, resetDemo } from "@/server/demo/reset";
+import { assertDemoDatabase, ensureDemoCaseworkStaff, ensureDemoInitialized, NotADemoDatabase, resetDemo } from "@/server/demo/reset";
 import { demoSalesforce } from "@/server/demo/salesforce";
 import { emailStatus } from "@/server/email/config";
 import { aiSortingEnabled } from "@/server/care/ai-config";
@@ -144,17 +143,22 @@ describe("the starting story", () => {
     expect(await listCareItems(db, lead)).toEqual([]);
   });
 
-  it("is written once a day, and again only when the day changes", async () => {
-    await ensureDemoFresh(db, NOW);
-    const [first] = await db.select({ id: users.id }).from(users).where(eq(users.email, demoEmail("rabbi")));
-    await ensureDemoFresh(db, new Date(NOW.getTime() + 3_600_000));
-    expect((await db.select({ id: users.id }).from(users).where(eq(users.email, demoEmail("rabbi"))))[0].id).toBe(first.id);
-    // A visitor's addition is gone the next morning.
-    const rabbi = await persona("rabbi");
-    await db.update(careItems).set({ summary: "typed by a visitor" }).where(eq(careItems.ownerUserId, rabbi.id));
-    await ensureDemoFresh(db, new Date(NOW.getTime() + 24 * 3_600_000));
-    expect((await db.select().from(careItems)).some((i) => i.summary === "typed by a visitor")).toBe(false);
-    expect((await db.select({ id: users.id }).from(users).where(eq(users.email, demoEmail("rabbi"))))[0].id).not.toBe(first.id);
+  it("preserves cases, tasks, and attachments across days", async () => {
+    await ensureDemoInitialized(db, NOW);
+    const actor = await persona("rabbi");
+    const [record] = await db.insert(jcrcCases).values({ title: "Fictional case", createdBy: actor.id }).returning();
+    const [task] = await db.insert(jcrcTasks).values({
+      title: "Follow up", caseId: record.id, createdBy: actor.id, assignedUserId: actor.id,
+    }).returning();
+    const [attachment] = await db.insert(jcrcAttachments).values({
+      caseId: record.id, filename: "fictional.jpg", content: Buffer.from([1]), uploadedBy: actor.id,
+    }).returning();
+
+    await ensureDemoInitialized(db, new Date(NOW.getTime() + 24 * 3_600_000));
+    expect((await persona("rabbi")).id).toBe(actor.id);
+    expect(await db.select({ id: jcrcCases.id }).from(jcrcCases)).toEqual([{ id: record.id }]);
+    expect(await db.select({ id: jcrcTasks.id }).from(jcrcTasks)).toEqual([{ id: task.id }]);
+    expect(await db.select({ id: jcrcAttachments.id }).from(jcrcAttachments)).toEqual([{ id: attachment.id }]);
   });
 
   it("'Start over' does nothing within half a minute of the last one", async () => {
@@ -168,7 +172,7 @@ describe("the fences", () => {
   it("never empties a database that holds a real account", async () => {
     await addActor(db, "rabbi@example.test", "clergy");
     await expect(resetDemo(db, NOW)).rejects.toBeInstanceOf(NotADemoDatabase);
-    await expect(ensureDemoFresh(db, NOW)).rejects.toBeInstanceOf(NotADemoDatabase);
+    await expect(ensureDemoInitialized(db, NOW)).rejects.toBeInstanceOf(NotADemoDatabase);
     expect((await db.select().from(users)).map((u) => u.email)).toEqual(["rabbi@example.test"]);
   });
 

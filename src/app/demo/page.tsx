@@ -227,9 +227,8 @@ export default async function DemoPage({
               </summary>
 
               <p className="mt-2 text-sm text-rubric">
-                This restores the original sample data for
-                all demonstration users and removes changes
-                made during testing.
+                This clears cases, tasks, attachments, and other changes
+                for everyone using this demo, then restores the original sample data.
               </p>
 
               <form
