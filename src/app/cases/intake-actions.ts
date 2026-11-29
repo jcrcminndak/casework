@@ -2,7 +2,6 @@
 
 import { eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
-import { redirect } from 'next/navigation';
 import { getDb } from '@/server/db/client';
 import { jcrcIntakeReports, jcrcCases } from '@/server/db/schema';
 import { requireCaseActor, uuidPattern } from './access';
@@ -13,27 +12,6 @@ function field(form: FormData, key: string, max: number) {
   if (value === null) return '';
   if (typeof value !== 'string' || value.length > max) throw new Error('Invalid report input');
   return value.trim();
-}
-
-export async function submitReport(form: FormData) {
-  const actor = await requireCaseActor();
-  const title = field(form, 'title', 200);
-  const body = field(form, 'body', 20000);
-  if (!title || !body) throw new Error('Title and report required');
-
-  const [report] = await getDb().insert(jcrcIntakeReports).values({
-    title,
-    body,
-    reporterName: field(form, 'reporterName', 200) || null,
-    reporterEmail: field(form, 'reporterEmail', 320) || null,
-    reporterPhone: field(form, 'reporterPhone', 100) || null,
-    submittedBy: actor.id,
-    source: 'staff',
-  }).returning({ id: jcrcIntakeReports.id });
-
-  revalidatePath('/cases');
-  revalidatePath('/');
-  redirect('/cases?report=' + report.id);
 }
 
 export async function reviewReport(form: FormData) {

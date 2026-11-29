@@ -39,8 +39,7 @@ The application should support collaborative casework rather than siloed individ
 
 A central landing page that helps staff understand what needs their attention.
 
-- New incident reports awaiting review.
-- New cases awaiting assignment.
+- Unassigned cases.
 - Active cases.
 - My assigned cases.
 - Cases, individuals, and institutions I follow.
@@ -48,7 +47,7 @@ A central landing page that helps staff understand what needs their attention.
 - Overdue tasks.
 - Recent case activity.
 
-### 2. Incident Intake in Cases
+### 2. Case Intake
 
 Incidents and requests for support arrive through multiple channels:
 
@@ -59,11 +58,9 @@ Incidents and requests for support arrive through multiple channels:
 - Direct outreach to staff.
 - Other informal reporting channels.
 
-Staff can quickly capture a report without needing to complete every field immediately.
+Staff use New case to capture an event without needing to complete every field immediately.
 
-Incoming reports can be reviewed, assigned, connected to an existing case, converted into a new case, or closed without further action.
-
-The Cases section includes the intake queue. Staff can also initiate cases directly.
+Staff can assign a lead when they create a case or leave it unassigned. Staff can close a case without further action. A submitted report can be linked to an existing case.
 
 The goal is to integrate JCRC's existing website reporting form directly into the intake system, eliminating the need to manually forward reports to the entire Education Team.
 
@@ -113,7 +110,7 @@ Multiple reports may relate to a single case. Multiple cases may relate to the s
 
 #### Case Statuses
 
-- **New (awaiting assignment):** A case has been opened but does not yet have a designated case lead.
+- **Unassigned:** An open case has no designated case lead.
 - **Active:** A case has been assigned and remains open, including cases awaiting a response or being monitored.
 - **Closed:** No further active casework is currently anticipated.
 

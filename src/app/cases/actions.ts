@@ -16,11 +16,12 @@ export async function saveCase(form: FormData) {
   };
   const id = value('id', 36);
   const title = value('title', 200);
-  const status = value('status', 10);
+  const requestedStatus = id ? value('status', 10) : 'open';
   const lead = value('lead', 36) || null;
+  const status = requestedStatus === 'closed' ? 'closed' : lead ? 'active' : 'new';
   const incidentDate = value('incidentDate', 10) || null;
   const collaborators = [...new Set(form.getAll('collaborators'))];
-  if (!title || (id && !uuidPattern.test(id)) || (status !== 'new' && status !== 'active' && status !== 'closed') || (lead && !uuidPattern.test(lead)) || (status === 'new' && lead) || (status === 'active' && !lead) || (incidentDate && !/^\d{4}-\d{2}-\d{2}$/.test(incidentDate)) || collaborators.length > 100 || collaborators.some(v => typeof v !== 'string' || !uuidPattern.test(v) || v === lead)) throw new Error('Invalid case input');
+  if (!title || (id && !uuidPattern.test(id)) || !['open', 'closed', 'new', 'active'].includes(requestedStatus) || (lead && !uuidPattern.test(lead)) || (incidentDate && !/^\d{4}-\d{2}-\d{2}$/.test(incidentDate)) || collaborators.length > 100 || collaborators.some(v => typeof v !== 'string' || !uuidPattern.test(v) || v === lead)) throw new Error('Invalid case input');
   const assigned = [...(lead ? [lead] : []), ...collaborators as string[]];
   const fields = { title, description: value('description', 20000) || null, category: value('category', 100) || null, location: value('location', 300) || null, incidentDate, status, leadUserId: lead, resolution: value('resolution', 20000) || null } as const;
   const saved = await getDb().transaction(async tx => {
@@ -47,6 +48,7 @@ export async function saveCase(form: FormData) {
     }
     return row.id;
   });
+  revalidatePath('/');
   revalidatePath('/cases');
   revalidatePath('/contacts');
   redirect('/cases?id='+saved);

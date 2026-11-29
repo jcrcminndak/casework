@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Actor } from '@/server/access/policy';
 import type { Db } from '@/server/db/types';
@@ -11,6 +13,7 @@ vi.mock('@/server/auth/session', () => ({ getViewer: async () => ({ kind: 'authe
 
 import { POST } from '@/app/api/case-attachments/route';
 import { GET } from '@/app/api/case-attachments/[id]/route';
+import { saveCase } from '@/app/cases/actions';
 import { reviewReport } from '@/app/cases/intake-actions';
 
 let db: Db;
@@ -50,6 +53,34 @@ describe('JCRC attachments', () => {
       .values({ title: 'Example case', createdBy: actor.id }).returning();
     reportId = report.id;
     caseId = record.id;
+  });
+
+  it('creates a case with a lead immediately or leaves it unassigned', async () => {
+    for (const lead of [actor.id, '']) {
+      const form = new FormData();
+      const title = lead ? 'Assigned at creation' : 'No lead yet';
+      form.set('title', title);
+      form.set('lead', lead);
+      await expect(saveCase(form)).rejects.toThrow(/NEXT_REDIRECT/);
+      const [saved] = await db.select().from(jcrcCases).where(eq(jcrcCases.title, title));
+      expect(saved).toMatchObject({ status: lead ? 'active' : 'new', leadUserId: lead || null });
+    }
+  });
+
+  it('moves unlinked submissions into Cases without losing their original evidence', async () => {
+    expect((await upload('report', reportId, new File([photo], 'original.jpg'))).status).toBe(201);
+    const migration = sql.raw(readFileSync('src/server/db/migrations/0026_jcrc_unify_case_intake.sql', 'utf8'));
+    await db.execute(migration);
+    await db.execute(migration);
+    const [report] = await db.select().from(jcrcIntakeReports).where(eq(jcrcIntakeReports.id, reportId));
+    const [attachment] = await db.select().from(jcrcAttachments);
+    const cases = await db.select().from(jcrcCases);
+    expect(cases).toHaveLength(2);
+    expect(cases.find(record => record.id === report.caseId)).toMatchObject({
+      title: 'Example report', description: 'Original report', status: 'new', createdBy: actor.id,
+    });
+    expect(report).toMatchObject({ body: 'Original report', status: 'converted' });
+    expect(attachment).toMatchObject({ reportId, filename: 'original.jpg' });
   });
 
   it('preserves report evidence through case triage and serves exact original bytes', async () => {

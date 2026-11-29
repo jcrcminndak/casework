@@ -3,8 +3,7 @@ import { and, asc, count, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm
 import { isDemo } from '@/lib/demo';
 import { isClergyLevel, type Actor } from '@/server/access/policy';
 import { getDb } from '@/server/db/client';
-import { pendingReportStatuses } from '@/app/cases/intake-status';
-import { jcrcIntakeReports, jcrcCases, jcrcTasks, jcrcActivities, users } from '@/server/db/schema';
+import { jcrcCases, jcrcTasks, jcrcActivities, users } from '@/server/db/schema';
 import { chicagoToday } from '@/server/lifecycle/window';
 import { btnPrimary, cardClass } from '@/components/ui';
 
@@ -16,8 +15,7 @@ export async function TodayBody({ actor }: { actor: Actor }) {
   const db = getDb();
   const today = chicagoToday(new Date());
   const mine = and(eq(jcrcTasks.assignedUserId,actor.id),isNull(jcrcTasks.completedAt));
-  const [pendingReports,active,newCases,openTasks,overdue,cases,tasks,activities] = await Promise.all([
-    db.select({n:count()}).from(jcrcIntakeReports).where(inArray(jcrcIntakeReports.status,pendingReportStatuses)),
+  const [active,newCases,openTasks,overdue,cases,tasks,activities] = await Promise.all([
     db.select({n:count()}).from(jcrcCases).where(eq(jcrcCases.status,'active')),
     db.select({n:count()}).from(jcrcCases).where(eq(jcrcCases.status,'new')),
     db.select({n:count()}).from(jcrcTasks).where(mine),
@@ -27,7 +25,6 @@ export async function TodayBody({ actor }: { actor: Actor }) {
     db.select({id:jcrcActivities.id,kind:jcrcActivities.kind,body:jcrcActivities.body,occurredAt:jcrcActivities.occurredAt,author:users.name}).from(jcrcActivities).leftJoin(users,eq(users.id,jcrcActivities.authorId)).orderBy(desc(jcrcActivities.occurredAt),desc(jcrcActivities.createdAt)).limit(6),
   ]);
   const metrics = [
-    {label:'Reports awaiting review',n:pendingReports[0]?.n??0,href:'/cases?view=intake'},
     {label:'Active cases',n:active[0]?.n??0,href:'/cases?status=active'},
     {label:'Unassigned cases',n:newCases[0]?.n??0,href:'/cases?status=new'},
     {label:'My open tasks',n:openTasks[0]?.n??0,href:'/tasks?view=mine'},
@@ -35,12 +32,12 @@ export async function TodayBody({ actor }: { actor: Actor }) {
   ];
   return <div className="grid gap-6">
     <header><h2 className="text-2xl font-bold">Your casework at a glance</h2><p className="text-sm text-rubric">{today} · Demonstration only. Use fictional information.</p></header>
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">{metrics.map(m=><Link key={m.label} href={m.href} className={`${cardClass} block hover:underline`}><p className="text-sm text-rubric">{m.label}</p><p className="mt-2 text-3xl font-bold tabular-nums text-action">{m.n}</p></Link>)}</div>
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{metrics.map(m=><Link key={m.label} href={m.href} className={`${cardClass} block hover:underline`}><p className="text-sm text-rubric">{m.label}</p><p className="mt-2 text-3xl font-bold tabular-nums text-action">{m.n}</p></Link>)}</div>
     <nav className="flex flex-wrap gap-2"><Link className={btnPrimary} href="/cases?id=new">+ New case</Link><Link className={btnPrimary} href="/activities">+ Log activity</Link><Link className={btnPrimary} href="/tasks">+ New task</Link></nav>
     <div className="grid gap-5 lg:grid-cols-2">
       <section className={cardClass}><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">My open tasks</h2><Link className="text-sm underline" href="/tasks?view=mine">All my tasks</Link></div>
       {tasks.length===0?<p className="text-sm text-rubric">No open tasks assigned to you.</p>:<ul className="divide-y divide-rule">{tasks.map(t=><li key={t.id} className="py-3"><Link className="font-semibold underline" href="/tasks?view=mine">{t.title}</Link><p className="text-sm text-rubric">{t.dueDate?(t.dueDate<today?'Overdue · ':t.dueDate===today?'Due today · ':'Due · ')+t.dueDate:'No due date'} · {t.priority} priority</p><div className="flex flex-wrap gap-3 text-sm">{t.caseId&&<Link className="underline" href={'/cases?id='+t.caseId}>Related case</Link>}{t.individualId&&<Link className="underline" href={'/contacts?kind=individual&id='+t.individualId}>Related individual</Link>}{t.institutionId&&<Link className="underline" href={'/contacts?kind=institution&id='+t.institutionId}>Related institution</Link>}</div></li>)}</ul>}</section>
-      <section className={cardClass}><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">Active &amp; unassigned cases</h2><Link className="text-sm underline" href="/cases">All cases</Link></div>{cases.length===0?<p className="text-sm text-rubric">No active or unassigned cases.</p>:<ul className="divide-y divide-rule">{cases.map(c=><li key={c.id} className="py-3"><Link className="font-semibold underline" href={'/cases?id='+c.id}>{c.title}</Link><p className="text-sm text-rubric">{c.status==='new'?'Unassigned':`Active · ${c.lead??'Assigned staff member'}`}</p></li>)}</ul>}</section>
+      <section className={cardClass}><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">Unassigned cases &amp; active cases</h2><Link className="text-sm underline" href="/cases">All cases</Link></div>{cases.length===0?<p className="text-sm text-rubric">No active or unassigned cases.</p>:<ul className="divide-y divide-rule">{cases.map(c=><li key={c.id} className="py-3"><Link className="font-semibold underline" href={'/cases?id='+c.id}>{c.title}</Link><p className="text-sm text-rubric">{c.status==='new'?'Unassigned':`Active · ${c.lead??'Assigned staff member'}`}</p></li>)}</ul>}</section>
     </div>
     <section className={cardClass}><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">Recent team activity</h2><Link className="text-sm underline" href="/activities">All activities</Link></div>{activities.length===0?<p className="text-sm text-rubric">No activities recorded yet.</p>:<ul className="divide-y divide-rule">{activities.map(a=><li key={a.id} className="py-3"><p className="font-semibold">{activityLabels[a.kind]??a.kind}</p><p className="text-sm text-rubric">{a.occurredAt.toISOString().slice(0,10)} · {a.author??'Staff member'}</p><p className="text-sm break-words">{a.body.length>180?a.body.slice(0,180)+'…':a.body}</p></li>)}</ul>}</section>
   </div>;
